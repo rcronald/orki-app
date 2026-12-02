@@ -207,6 +207,24 @@ describe('foto de referencia de la especie (#234)', () => {
   })
 })
 
+it('la vista de floración muestra solo las fotos marcadas en flor', async () => {
+  await renderDetail({
+    photos: 6,
+    entries: [`/coleccion/${ID}?fotos=floracion`],
+  })
+  const bloomGallery = screen.getByRole('region', {
+    name: 'Fotos en floración',
+  })
+  expect(
+    within(bloomGallery).getByRole('button', {
+      name: new RegExp(`Ver en grande: .* de ${NAME}, en flor`),
+    }),
+  ).toBeVisible()
+  expect(
+    within(bloomGallery).queryByText(GALLERY_TEXT.editDetails),
+  ).not.toBeInTheDocument()
+})
+
 describe('galería del detalle', () => {
   it('sin fotos: el marcador de siempre y «Añadir fotos», que lleva a la edición', async () => {
     await renderDetail({ photos: 0 })

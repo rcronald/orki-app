@@ -43,11 +43,12 @@ export interface PlantGalleryServices {
 interface PlantGalleryProps {
   plant: CollectionPlant
   gallery: PlantGalleryData
+  bloomOnly?: boolean
   /** null si se puede escribir; si no, por qué no (#18). */
   readOnly: ReadOnlyReason | null
-  services: PlantGalleryServices
+  services?: PlantGalleryServices
   /** La planta releída tras cambiar la principal o su «en flor». */
-  onPlantUpdated: (plant: CollectionPlant) => void
+  onPlantUpdated?: (plant: CollectionPlant) => void
   /**
    * La foto de referencia de su especie (#234): solo se muestra mientras la
    * planta no tiene ninguna foto propia, en lugar del hueco vacío.
@@ -143,13 +144,17 @@ function MainPhoto({
   alt,
   onOpen,
   buttonRef,
+  bloomOnly,
 }: {
   photo: StoredPlantPhoto
   alt: string
   onOpen: () => void
   buttonRef: Ref<HTMLButtonElement>
+  bloomOnly: boolean
 }) {
-  const image = usePlantImage(photo.thumbnailPath, 'thumbnail')
+  const thumbnail = usePlantImage(photo.thumbnailPath, 'thumbnail')
+  const full = usePlantImage(bloomOnly ? photo.photoPath : null, 'photo')
+  const image = full.status === 'ready' ? full : thumbnail
   const online = useOnlineStatus()
   return (
     <button
@@ -157,7 +162,11 @@ function MainPhoto({
       type="button"
       // 3:2 en lugar del 4:3 del sistema y, hasta 720 px, como mucho 240 px de
       // alto: así se llega pronto a los datos y a la bitácora (#265).
-      className="orki-viewer__main aspect-[3/2] publico-estrecho:max-h-[240px]"
+      className={
+        bloomOnly
+          ? 'orki-viewer__main aspect-auto h-[min(48dvh,460px)] border border-neutral-200'
+          : 'orki-viewer__main aspect-[3/2] publico-estrecho:max-h-[240px]'
+      }
       aria-label={GALLERY_TEXT.open(alt)}
       onClick={onOpen}
     >
@@ -171,6 +180,14 @@ function MainPhoto({
       ) : image.status === 'error' ? (
         <Missing online={online} />
       ) : null}
+      {bloomOnly && image.status === 'ready' && (
+        <span
+          aria-hidden="true"
+          className="absolute right-space-2 bottom-space-2 rounded-pill bg-neutral-0 px-space-3 py-space-1 text-xs font-semibold text-secondary-strong"
+        >
+          Ampliar
+        </span>
+      )}
     </button>
   )
 }
@@ -271,6 +288,7 @@ function ViewerPhoto({ photo, alt }: { photo: StoredPlantPhoto; alt: string }) {
 export function PlantGallery({
   plant,
   gallery,
+  bloomOnly = false,
   readOnly,
   services,
   onPlantUpdated,
@@ -286,7 +304,10 @@ export function PlantGallery({
   const toolsId = useId()
   const mainButton = useRef<HTMLButtonElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  const { photos, known, load } = gallery
+  const { known, load } = gallery
+  const photos = bloomOnly
+    ? gallery.photos.filter((photo) => photo.inBloom)
+    : gallery.photos
   const count = photos.length
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [viewer, setViewer] = useState(false)
@@ -301,7 +322,7 @@ export function PlantGallery({
   const found = photos.findIndex((photo) => photo.id === selectedId)
   const index = found === -1 ? 0 : found
   const selected = photos.at(index)
-  const canWrite = readOnly === null && known
+  const canWrite = !bloomOnly && readOnly === null && known
   // Sin la lista: sin conexión (o la lectura falló por la red), solo la
   // principal; si falló por otra cosa, se puede reintentar.
   const failed = load.status === 'error'
@@ -338,14 +359,14 @@ export function PlantGallery({
     order: string[],
     done: (photos: StoredPlantPhoto[]) => string,
   ) => {
-    if (!canWrite || busy || !selected) return
+    if (!services || !canWrite || busy || !selected) return
     setBusy(true)
     setError(null)
     setStatus(GALLERY_TEXT.orderBusy)
     try {
       const result = await services.reorderPhotos({ photos, order })
       gallery.replace(result.photos)
-      if (result.plant) onPlantUpdated(result.plant)
+      if (result.plant) onPlantUpdated?.(result.plant)
       setSelectedId(selected.id)
       setStatus(done(result.photos))
     } catch (failure) {
@@ -360,7 +381,7 @@ export function PlantGallery({
     list.findIndex((photo) => photo.id === selected?.id) + 1
 
   const save = async (details: PlantPhotoDetails) => {
-    if (!selected) return
+    if (!services || !canWrite || !selected) return
     try {
       const result = await services.updatePhoto({
         photo: selected,
@@ -372,7 +393,7 @@ export function PlantGallery({
           photo.id === result.photo.id ? result.photo : photo,
         ),
       )
-      if (result.plant) onPlantUpdated(result.plant)
+      if (result.plant) onPlantUpdated?.(result.plant)
       setEditing(false)
       refocusEdit.current = true
       setStatus(GALLERY_TEXT.saved)
@@ -413,9 +434,13 @@ export function PlantGallery({
     return (
       <button
         type="button"
-        className={`absolute top-[50%] grid size-[44px] -translate-y-[50%] cursor-pointer place-items-center rounded-pill border border-neutral-200 bg-neutral-0 text-neutral-900 aria-disabled:cursor-not-allowed aria-disabled:bg-neutral-50 aria-disabled:text-neutral-700 [&_svg]:size-[20px] ${
-          direction === -1 ? 'left-space-3' : 'right-space-3'
-        }`}
+        className={
+          bloomOnly
+            ? 'grid size-[44px] cursor-pointer place-items-center rounded-pill border border-neutral-200 bg-neutral-0 text-neutral-900 aria-disabled:opacity-50 [&_svg]:size-[20px]'
+            : `absolute top-[50%] grid size-[44px] -translate-y-[50%] cursor-pointer place-items-center rounded-pill border border-neutral-200 bg-neutral-0 text-neutral-900 aria-disabled:cursor-not-allowed aria-disabled:bg-neutral-50 aria-disabled:text-neutral-700 [&_svg]:size-[20px] ${
+                direction === -1 ? 'left-space-3' : 'right-space-3'
+              }`
+        }
         aria-label={
           direction === -1 ? GALLERY_TEXT.previous : GALLERY_TEXT.next
         }
@@ -431,8 +456,11 @@ export function PlantGallery({
 
   return (
     <section aria-labelledby={titleId} className="orki-viewer">
-      <h2 id={titleId} className="sr-only">
-        {GALLERY_TEXT.title}
+      <h2
+        id={titleId}
+        className={bloomOnly ? 'text-lg font-semibold' : 'sr-only'}
+      >
+        {bloomOnly ? 'Fotos en floración' : GALLERY_TEXT.title}
       </h2>
 
       {selected ? (
@@ -441,9 +469,10 @@ export function PlantGallery({
             photo={selected}
             alt={altOf(selected, index)}
             buttonRef={mainButton}
+            bloomOnly={bloomOnly}
             onOpen={() => setViewer(true)}
           />
-          {count > 1 && (
+          {!bloomOnly && count > 1 && (
             <>
               <span className="orki-gallery__count pointer-events-none absolute right-space-3 top-space-3">
                 <span className="sr-only">{GALLERY_TEXT.positionHidden}</span>
@@ -456,7 +485,15 @@ export function PlantGallery({
         </div>
       ) : (
         <div className="flex flex-col gap-space-3">
-          {reference !== null ? (
+          {bloomOnly ? (
+            <p>
+              {known
+                ? 'Aún no hay fotos marcadas como en floración.'
+                : load.status === 'loading'
+                  ? 'Cargando fotos…'
+                  : 'No se pudo comprobar si hay fotos en floración.'}
+            </p>
+          ) : reference !== null ? (
             <ReferencePhoto
               key={reference.sourcePhotoId}
               picture={reference}
@@ -468,18 +505,29 @@ export function PlantGallery({
           ) : (
             <EmptyPhoto />
           )}
-          {reference !== null && (
+          {!bloomOnly && reference !== null && (
             <p className="orki-viewer__hint">{GALLERY_TEXT.referenceNote}</p>
           )}
-          {manage}
+          {!bloomOnly && manage}
         </div>
       )}
 
-      {selected && (count > 1 || (known && !editing)) && (
+      {bloomOnly && count > 1 && (
+        <div className="flex items-center justify-center gap-space-3">
+          {arrow(-1)}
+          <span aria-live="polite" className="orki-gallery__count">
+            <span className="sr-only">{GALLERY_TEXT.positionHidden}</span>
+            {GALLERY_TEXT.position(index + 1, count)}
+          </span>
+          {arrow(1)}
+        </div>
+      )}
+
+      {selected && (count > 1 || (!bloomOnly && known && !editing)) && (
         <div className="flex flex-wrap items-center gap-x-space-4 gap-y-space-3">
           {count > 1 && (
             <ul
-              className="orki-viewer__thumbs flex flex-wrap"
+              className={`orki-viewer__thumbs flex! flex-wrap ${bloomOnly ? 'w-full justify-center' : ''}`}
               aria-label={GALLERY_TEXT.choose}
             >
               {photos.map((photo, at) => (
@@ -493,7 +541,7 @@ export function PlantGallery({
               ))}
             </ul>
           )}
-          {known && !editing && (
+          {!bloomOnly && known && !editing && (
             <button
               ref={editButton}
               type="button"
@@ -514,19 +562,21 @@ export function PlantGallery({
         </div>
       )}
 
-      {!known && plant.photoPath !== null && (offline || failed) && (
-        <p className="orki-viewer__notice">
-          <Icon name="cloud-off" />
-          <span>
-            {offline ? GALLERY_TEXT.onlyMain : GALLERY_TEXT.loadFailed}
-          </span>
-          {!offline && (
-            <Button className="orki-viewer__retry" onClick={gallery.reload}>
-              {GALLERY_TEXT.retry}
-            </Button>
-          )}
-        </p>
-      )}
+      {!known &&
+        (plant.photoPath !== null || bloomOnly) &&
+        (offline || failed) && (
+          <p className="orki-viewer__notice">
+            <Icon name="cloud-off" />
+            <span>
+              {offline ? GALLERY_TEXT.onlyMain : GALLERY_TEXT.loadFailed}
+            </span>
+            {!offline && (
+              <Button className="orki-viewer__retry" onClick={gallery.reload}>
+                {GALLERY_TEXT.retry}
+              </Button>
+            )}
+          </p>
+        )}
 
       {selected && known && editing ? (
         <PhotoDetailsForm
@@ -544,10 +594,10 @@ export function PlantGallery({
         selected && <PhotoFacts photo={selected} />
       )}
 
-      {selected && (
+      {selected && !bloomOnly && (
         <div className="flex flex-wrap items-center gap-x-space-5 gap-y-space-3">
-          {manage}
-          {known && !editing && count > 1 && (
+          {!bloomOnly && manage}
+          {!bloomOnly && known && !editing && count > 1 && (
             <button
               type="button"
               className="orki-link -my-[10px] min-h-[44px] cursor-pointer"

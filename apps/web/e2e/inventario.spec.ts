@@ -431,12 +431,8 @@ for (const ancho of [360, 1440]) {
             .getByRole('button', { name: vista }),
         ).toHaveAttribute('aria-pressed', 'true')
 
-        // Con tres fotos: el número sobre la foto y «3 fotos» para el lector,
-        // tras el identificador (#292); el nombre de la tarjeta sigue siendo
-        // el de la planta.
-        await expect(maxima).toHaveAccessibleDescription(
-          'Identificador CAT-002. 3 fotos',
-        )
+        // El lector anuncia el número de fotos como descripción de la tarjeta.
+        await expect(maxima).toHaveAccessibleDescription('3 fotos')
         const numero = maxima.locator('.orki-count')
         await expect(numero).toBeVisible()
         await expect(numero.locator('span[aria-hidden="true"]')).toHaveText('3')
@@ -444,24 +440,25 @@ for (const ancho of [360, 1440]) {
           maxima.getByRole('img', { name: 'Foto de Cattleya maxima' }),
         ).toBeVisible()
         const caja = await numero.boundingBox()
-        const foto = await maxima.locator('.orki-card__photo').boundingBox()
-        expect(caja && foto).toBeTruthy()
-        if (caja && foto) {
-          expect(Math.round(caja.x)).toBeGreaterThanOrEqual(Math.round(foto.x))
-          expect(Math.round(caja.y)).toBeGreaterThanOrEqual(Math.round(foto.y))
-          expect(Math.round(caja.x + caja.width)).toBeLessThanOrEqual(
-            Math.round(foto.x + foto.width),
-          )
-          expect(Math.round(caja.y + caja.height)).toBeLessThanOrEqual(
-            Math.round(foto.y + foto.height),
+        const marco = await (
+          vista === 'Cuadrícula' ? maxima.locator('.orki-card__photo') : maxima
+        ).boundingBox()
+        expect(caja && marco).toBeTruthy()
+        if (caja && marco) {
+          expect(caja.x + caja.width).toBeCloseTo(marco.x + marco.width - 8, -1)
+          expect(caja.y + caja.height).toBeCloseTo(
+            marco.y + marco.height - 8,
+            -1,
           )
         }
+        await expect(maxima.getByText('Especie', { exact: true })).toBeVisible()
+        await expect(
+          maxima.getByText('Cattleya', { exact: true }),
+        ).toBeVisible()
 
-        // Con una foto (o ninguna), nada: solo el identificador.
+        // Con una foto o ninguna no hay indicador.
         await expect(amabilis.locator('.orki-count')).toHaveCount(0)
-        await expect(amabilis).toHaveAccessibleDescription(
-          'Identificador PHA-001.',
-        )
+        await expect(amabilis).not.toHaveAttribute('aria-describedby')
 
         await sinDesplazamientoHorizontal(page)
         await revisarAccesibilidad(`número de fotos en ${vista.toLowerCase()}`)
@@ -469,6 +466,9 @@ for (const ancho of [360, 1440]) {
 
       // El indicador no tapa el enlace: tocarlo abre el detalle (se pulsa en su
       // centro, porque no recibe el toque: lo recibe el enlace que hay debajo).
+      // La tarjeta puede quedar bajo el pliegue: un clic por coordenadas
+      // fuera de la ventana no llega a nada.
+      await maxima.scrollIntoViewIfNeeded()
       const centro = await maxima.locator('.orki-count').boundingBox()
       expect(centro).toBeTruthy()
       if (centro) {

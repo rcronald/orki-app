@@ -108,9 +108,10 @@ describe('CollectionCard', () => {
         const code = screen.getByText('PHA-001')
         expect(code).toHaveClass('orki-card__meta')
         // Justo después del nombre.
-        expect(card.querySelector('.orki-card__name')?.nextElementSibling).toBe(
-          code,
-        )
+        expect(
+          card.querySelector('.orki-card__name')?.parentElement
+            ?.nextElementSibling,
+        ).toBe(code)
         await expectNoAxeViolations()
       },
     )
@@ -146,12 +147,9 @@ describe('CollectionCard', () => {
       },
     )
 
-    it.each([
-      ['grid', 'right-space-2'],
-      ['list', 'left-space-2'],
-    ] as const)(
-      '%s: con 2 fotos, la píldora sobre la foto y «2 fotos» como descripción',
-      async (layout, corner) => {
+    it.each(['grid', 'list'] as const)(
+      '%s: con 2 fotos, la píldora abajo a la derecha y «2 fotos» como descripción',
+      async (layout) => {
         render(
           <main>
             <CollectionCard
@@ -177,7 +175,7 @@ describe('CollectionCard', () => {
           screen.getByRole('link', { name: 'Cattleya trianae' }),
         ).toBeInTheDocument()
         const count = card.querySelector('.orki-count')
-        expect(count).toHaveClass('absolute', 'top-space-2', corner)
+        expect(count).toHaveClass('absolute', 'bottom-space-2', 'right-space-2')
         expect(count).toHaveClass('pointer-events-none')
         expect(count?.querySelector('svg')).toHaveClass('lucide-image')
         expect(count?.querySelector('svg')).toHaveAttribute(
