@@ -26,7 +26,16 @@ function construir(version) {
   return new Promise((resolver) => {
     const proceso = spawn(
       'npx',
-      ['vite', 'build', '--config', 'medicion/vite.config.e2e.ts'],
+      // --bypass-lock: desde Vite 8.4 un build se niega a arrancar si hay otro
+      // del mismo proyecto en marcha. Aquí son dos a propósito, cada uno con
+      // su carpeta de salida (e2e y e2e-b), así que no se pisan.
+      [
+        'vite',
+        'build',
+        '--config',
+        'medicion/vite.config.e2e.ts',
+        '--bypass-lock',
+      ],
       {
         cwd: WEB,
         env: {
