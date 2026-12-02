@@ -1,5 +1,6 @@
 import { memo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { PLANT_TYPE_LABEL } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import { CollectionCard } from '../components/ui/CollectionCard.tsx'
 import { StatusBadge } from '../components/ui/StatusBadge.tsx'
@@ -56,6 +57,8 @@ export const PlantCard = memo(function PlantCard({
       badge={
         status === 'validated' ? undefined : <StatusBadge status={status} />
       }
+      typeLabel={PLANT_TYPE_LABEL[plant.type]}
+      genus={plant.genus.name}
       photo={photo}
       photoCount={plant.photoCount}
       renderName={(name: ReactNode) => (

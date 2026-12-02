@@ -33,6 +33,8 @@ export type CollectionCardProps = Omit<
   code?: string
   /** Sin foto se muestra el marcador sin-foto.svg del sistema. */
   photo?: SpecimenPhoto
+  typeLabel?: string
+  genus?: string
   /**
    * Número de fotos de la planta. Con más de una, un indicador sobre la
    * esquina de la foto (icono image y el número) y «N fotos» como
@@ -52,18 +54,8 @@ export type CollectionCardProps = Omit<
 }
 
 const NO_PHOTO_ALT = 'Sin foto'
-
-// Indicador del número de fotos (#181, #184): la píldora orki-count (verde,
-// número claro, como en «Filtros») con el icono image, colocada sobre la
-// esquina de la foto: arriba a la derecha en la cuadrícula y arriba a la
-// izquierda de la miniatura en la lista. El anillo blanco la separa de
-// cualquier foto. No intercepta los toques: el enlace sigue cubriendo la
-// tarjeta. Lo visible es decorativo; el lector lee «3 fotos», que es también
-// la descripción de la tarjeta (el nombre sigue siendo el del encabezado).
-const PHOTO_COUNT_CLASSES = {
-  grid: 'right-space-2',
-  list: 'left-space-2',
-} as const
+const TAG_CLASS =
+  'block max-w-full wrap-anywhere rounded-pill bg-neutral-0 px-space-2 py-space-1 text-xs font-semibold text-secondary-strong'
 
 // Tarjeta de ejemplar de «Mi colección» (#206): borde fino color-neutral-200
 // sobre color-neutral-0, radius-lg y sin sombra (orki-card orki-card--outline,
@@ -79,6 +71,8 @@ export function CollectionCard({
   location,
   code,
   photo,
+  typeLabel,
+  genus,
   photoCount = 0,
   headingLevel = 3,
   layout = 'grid',
@@ -116,14 +110,45 @@ export function CollectionCard({
       {...props}
       className={classes}
     >
-      <img
-        className="orki-card__photo"
-        src={photo?.src ?? sinFoto}
-        alt={photo?.alt ?? NO_PHOTO_ALT}
-        loading="lazy"
-        decoding="async"
-      />
-      <div className="orki-card__body">
+      <div className={layout === 'grid' ? 'relative' : 'flex shrink-[0]'}>
+        <img
+          className="orki-card__photo"
+          src={photo?.src ?? sinFoto}
+          alt={photo?.alt ?? NO_PHOTO_ALT}
+          loading="lazy"
+          decoding="async"
+        />
+        {(typeLabel || genus) && (
+          <div className="pointer-events-none absolute inset-x-space-2 top-space-2 flex items-start justify-between gap-space-1">
+            <span className="min-w-[0]">
+              {typeLabel && <span className={TAG_CLASS}>{typeLabel}</span>}
+            </span>
+            {genus && (
+              <span className={`${TAG_CLASS} min-w-[0] truncate`} title={genus}>
+                {genus}
+              </span>
+            )}
+          </div>
+        )}
+        {showPhotoCount && (
+          <span className="orki-count pointer-events-none absolute right-space-2 bottom-space-2 grid-flow-col gap-space-1 px-space-2 shadow-[0_0_0_2px_var(--color-neutral-0)]">
+            <Icon name="image" className="size-[14px]" />
+            <span aria-hidden="true">{photoCount}</span>
+            <span id={photoCountId} className="sr-only">
+              {photoCount} fotos
+            </span>
+          </span>
+        )}
+      </div>
+      <div
+        className={[
+          'orki-card__body',
+          layout === 'list' && genus && 'pt-[var(--space-6)]!',
+          layout === 'list' && showPhotoCount && 'pb-[var(--space-6)]!',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <Heading
           id={headingId}
           className={
@@ -154,17 +179,6 @@ export function CollectionCard({
             <span className="sr-only">Ubicación: </span>
             {location}
           </p>
-        )}
-        {showPhotoCount && (
-          <span
-            className={`orki-count pointer-events-none absolute top-space-2 grid-flow-col gap-space-1 px-space-2 shadow-[0_0_0_2px_var(--color-neutral-0)] ${PHOTO_COUNT_CLASSES[layout]}`}
-          >
-            <Icon name="image" className="size-[14px]" />
-            <span aria-hidden="true">{photoCount}</span>
-            <span id={photoCountId} className="sr-only">
-              {photoCount} fotos
-            </span>
-          </span>
         )}
       </div>
     </article>

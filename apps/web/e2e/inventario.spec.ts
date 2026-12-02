@@ -431,7 +431,7 @@ for (const ancho of [360, 1440]) {
             .getByRole('button', { name: vista }),
         ).toHaveAttribute('aria-pressed', 'true')
 
-        // Con tres fotos: el número sobre la foto y «3 fotos» para el lector,
+        // Con tres fotos: el número en el extremo inferior derecho y «3 fotos» para el lector,
         // tras el identificador (#292); el nombre de la tarjeta sigue siendo
         // el de la planta.
         await expect(maxima).toHaveAccessibleDescription(
@@ -444,18 +444,21 @@ for (const ancho of [360, 1440]) {
           maxima.getByRole('img', { name: 'Foto de Cattleya maxima' }),
         ).toBeVisible()
         const caja = await numero.boundingBox()
-        const foto = await maxima.locator('.orki-card__photo').boundingBox()
-        expect(caja && foto).toBeTruthy()
-        if (caja && foto) {
-          expect(Math.round(caja.x)).toBeGreaterThanOrEqual(Math.round(foto.x))
-          expect(Math.round(caja.y)).toBeGreaterThanOrEqual(Math.round(foto.y))
-          expect(Math.round(caja.x + caja.width)).toBeLessThanOrEqual(
-            Math.round(foto.x + foto.width),
-          )
-          expect(Math.round(caja.y + caja.height)).toBeLessThanOrEqual(
-            Math.round(foto.y + foto.height),
+        const marco = await (
+          vista === 'Cuadrícula' ? maxima.locator('.orki-card__photo') : maxima
+        ).boundingBox()
+        expect(caja && marco).toBeTruthy()
+        if (caja && marco) {
+          expect(caja.x + caja.width).toBeCloseTo(marco.x + marco.width - 8, -1)
+          expect(caja.y + caja.height).toBeCloseTo(
+            marco.y + marco.height - 8,
+            -1,
           )
         }
+        await expect(maxima.getByText('Especie', { exact: true })).toBeVisible()
+        await expect(
+          maxima.getByText('Cattleya', { exact: true }),
+        ).toBeVisible()
 
         // Con una foto (o ninguna), nada: solo el identificador.
         await expect(amabilis.locator('.orki-count')).toHaveCount(0)
