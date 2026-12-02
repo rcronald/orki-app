@@ -59,6 +59,7 @@ export type Database = {
       genera: {
         Row: {
           created_at: string
+          details: string | null
           id: string
           is_quick_access: boolean
           name: string
@@ -68,6 +69,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          details?: string | null
           id?: string
           is_quick_access?: boolean
           name: string
@@ -76,6 +78,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          details?: string | null
           id?: string
           is_quick_access?: boolean
           name?: string
@@ -372,6 +375,7 @@ export type Database = {
       }
       species: {
         Row: {
+          characteristics: string | null
           created_at: string
           genus_id: string
           id: string
@@ -384,6 +388,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          characteristics?: string | null
           created_at?: string
           genus_id: string
           id?: string
@@ -395,6 +400,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          characteristics?: string | null
           created_at?: string
           genus_id?: string
           id?: string
@@ -722,48 +728,101 @@ export type Database = {
         Args: { target_species_id: string }
         Returns: number
       }
-      create_catalog_genus: {
-        Args: { new_is_quick_access?: boolean; new_name: string }
-        Returns: {
-          created_at: string
-          id: string
-          is_quick_access: boolean
-          name: string
-          photo_path: string | null
-          updated_at: string
-        }
-        SetofOptions: {
-          from: '*'
-          to: 'genera'
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      create_catalog_species: {
-        Args: {
-          new_genus_id: string
-          new_scientific_name: string
-          new_status?: Database['public']['Enums']['species_status']
-          new_type: Database['public']['Enums']['species_type']
-        }
-        Returns: {
-          created_at: string
-          genus_id: string
-          id: string
-          scientific_name: string
-          source: Database['public']['Enums']['species_source']
-          source_ref: string | null
-          status: Database['public']['Enums']['species_status']
-          type: Database['public']['Enums']['species_type']
-          updated_at: string
-        }
-        SetofOptions: {
-          from: '*'
-          to: 'species'
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
+      create_catalog_genus:
+        | {
+            Args: { new_is_quick_access?: boolean; new_name: string }
+            Returns: {
+              created_at: string
+              details: string | null
+              id: string
+              is_quick_access: boolean
+              name: string
+              photo_path: string | null
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'genera'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: {
+              new_details: string
+              new_is_quick_access: boolean
+              new_name: string
+            }
+            Returns: {
+              created_at: string
+              details: string | null
+              id: string
+              is_quick_access: boolean
+              name: string
+              photo_path: string | null
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'genera'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+      create_catalog_species:
+        | {
+            Args: {
+              new_genus_id: string
+              new_scientific_name: string
+              new_status?: Database['public']['Enums']['species_status']
+              new_type: Database['public']['Enums']['species_type']
+            }
+            Returns: {
+              characteristics: string | null
+              created_at: string
+              genus_id: string
+              id: string
+              scientific_name: string
+              source: Database['public']['Enums']['species_source']
+              source_ref: string | null
+              status: Database['public']['Enums']['species_status']
+              type: Database['public']['Enums']['species_type']
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'species'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: {
+              new_characteristics: string
+              new_genus_id: string
+              new_scientific_name: string
+              new_status: Database['public']['Enums']['species_status']
+              new_type: Database['public']['Enums']['species_type']
+            }
+            Returns: {
+              characteristics: string | null
+              created_at: string
+              genus_id: string
+              id: string
+              scientific_name: string
+              source: Database['public']['Enums']['species_source']
+              source_ref: string | null
+              status: Database['public']['Enums']['species_status']
+              type: Database['public']['Enums']['species_type']
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'species'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
       create_species_from_proposal: {
         Args: {
           group_genus_id: string
@@ -1122,53 +1181,108 @@ export type Database = {
           other_change_count: number
         }[]
       }
-      update_catalog_genus: {
-        Args: {
-          new_is_quick_access: boolean
-          new_name: string
-          target_genus_id: string
-        }
-        Returns: {
-          created_at: string
-          id: string
-          is_quick_access: boolean
-          name: string
-          photo_path: string | null
-          updated_at: string
-        }
-        SetofOptions: {
-          from: '*'
-          to: 'genera'
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      update_catalog_species: {
-        Args: {
-          new_genus_id: string
-          new_scientific_name: string
-          new_status: Database['public']['Enums']['species_status']
-          new_type: Database['public']['Enums']['species_type']
-          target_species_id: string
-        }
-        Returns: {
-          created_at: string
-          genus_id: string
-          id: string
-          scientific_name: string
-          source: Database['public']['Enums']['species_source']
-          source_ref: string | null
-          status: Database['public']['Enums']['species_status']
-          type: Database['public']['Enums']['species_type']
-          updated_at: string
-        }
-        SetofOptions: {
-          from: '*'
-          to: 'species'
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
+      update_catalog_genus:
+        | {
+            Args: {
+              new_is_quick_access: boolean
+              new_name: string
+              target_genus_id: string
+            }
+            Returns: {
+              created_at: string
+              details: string | null
+              id: string
+              is_quick_access: boolean
+              name: string
+              photo_path: string | null
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'genera'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: {
+              new_details: string
+              new_is_quick_access: boolean
+              new_name: string
+              target_genus_id: string
+            }
+            Returns: {
+              created_at: string
+              details: string | null
+              id: string
+              is_quick_access: boolean
+              name: string
+              photo_path: string | null
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'genera'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+      update_catalog_species:
+        | {
+            Args: {
+              new_genus_id: string
+              new_scientific_name: string
+              new_status: Database['public']['Enums']['species_status']
+              new_type: Database['public']['Enums']['species_type']
+              target_species_id: string
+            }
+            Returns: {
+              characteristics: string | null
+              created_at: string
+              genus_id: string
+              id: string
+              scientific_name: string
+              source: Database['public']['Enums']['species_source']
+              source_ref: string | null
+              status: Database['public']['Enums']['species_status']
+              type: Database['public']['Enums']['species_type']
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'species'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: {
+              new_characteristics: string
+              new_genus_id: string
+              new_scientific_name: string
+              new_status: Database['public']['Enums']['species_status']
+              new_type: Database['public']['Enums']['species_type']
+              target_species_id: string
+            }
+            Returns: {
+              characteristics: string | null
+              created_at: string
+              genus_id: string
+              id: string
+              scientific_name: string
+              source: Database['public']['Enums']['species_source']
+              source_ref: string | null
+              status: Database['public']['Enums']['species_status']
+              type: Database['public']['Enums']['species_type']
+              updated_at: string
+            }
+            SetofOptions: {
+              from: '*'
+              to: 'species'
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
       update_genus_abbreviation: {
         Args: { new_abbreviation: string; target_abbreviation_id: string }
         Returns: {
