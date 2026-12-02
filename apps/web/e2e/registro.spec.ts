@@ -46,6 +46,9 @@ async function elegirTipo(page: Page, tipo: string) {
 
 /** La miniatura de la tarjeta ya cargó del bucket (no es el marcador). */
 async function tarjetaConFoto(tarjeta: Locator) {
+  // La miniatura se pide cuando la tarjeta está cerca de la pantalla: en
+  // celular puede quedar más abajo, según lo que ocupen el aviso y las demás.
+  await tarjeta.scrollIntoViewIfNeeded()
   await expect(tarjeta.getByRole('img')).not.toHaveAccessibleName('Sin foto')
   await expect(tarjeta.getByRole('img')).toHaveAttribute('src', /^blob:/)
 }
