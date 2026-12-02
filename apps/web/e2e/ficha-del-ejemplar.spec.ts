@@ -393,6 +393,80 @@ test('sin conexión: se ve lo guardado y no se puede editar', async ({
   await expect(editarNotas).not.toHaveAttribute('aria-disabled')
 })
 
+// Textos del catálogo (#356): las características de la especie, recortadas
+// a dos líneas en la tarjeta (las notas, entonces, en una), completas en la
+// vista previa y en la ficha; el detalle del género, solo en la ficha.
+const CARACTERISTICAS =
+  'Epífita de pseudobulbos fusiformes y una sola hoja; flores rosadas de labelo con franjas oscuras y borde rizado. Crece en bosques secos de la costa y florece en otoño; pide luz intensa y secarse entre riegos.'
+const NOTAS_DE_LA_PLANTA =
+  'Llegó sin flor. Riego cada 5 días y abono en primavera, cuando saca raíces nuevas.'
+const DETALLE_DEL_GENERO =
+  'Epífitas o litófitas del trópico americano, de pseudobulbos marcados y flores grandes de labelo vistoso.'
+
+test('características de la especie y detalle del género: tarjeta, vista previa y ficha', async ({
+  page,
+  supabase,
+  revisarAccesibilidad,
+}) => {
+  const maxima = planta(supabase)
+  maxima.notes = NOTAS_DE_LA_PLANTA
+  const especie = supabase.datos.especies.find(
+    (e) => e.id === maxima.species_id,
+  )
+  const genero = supabase.datos.generos.find((g) => g.id === maxima.genus_id)
+  if (!especie || !genero) throw new Error('Sin la especie o el género')
+  especie.characteristics = CARACTERISTICAS
+  genero.details = DETALLE_DEL_GENERO
+  expect(CARACTERISTICAS.length).toBeLessThanOrEqual(240)
+  await page.goto('/coleccion')
+
+  // Tarjeta: las características antes de las notas, en dos líneas como
+  // mucho (16 px cada una) y las notas en una.
+  const tarjeta = page.getByRole('article', { name: NOMBRE })
+  const caracteristicas = tarjeta.getByText(CARACTERISTICAS)
+  const notasDeLaTarjeta = tarjeta.getByText(NOTAS_DE_LA_PLANTA)
+  await expect(caracteristicas).toBeVisible()
+  await expect(notasDeLaTarjeta).toBeVisible()
+  const cajaCaracteristicas = await caja(caracteristicas)
+  const cajaNotas = await caja(notasDeLaTarjeta)
+  expect(cajaCaracteristicas.alto).toBeLessThanOrEqual(2 * 16 + 1)
+  expect(cajaNotas.alto).toBeLessThanOrEqual(16 + 1)
+  expect(cajaNotas.y).toBeGreaterThanOrEqual(
+    cajaCaracteristicas.y + cajaCaracteristicas.alto - 1,
+  )
+  await expect(tarjeta).not.toContainText(DETALLE_DEL_GENERO)
+  // Sin texto en su especie, nada: Phalaenopsis amabilis no lo tiene.
+  await expect(
+    page
+      .getByRole('article', { name: 'Phalaenopsis amabilis' })
+      .getByText('Características de la especie'),
+  ).toHaveCount(0)
+  await sinDesplazamientoHorizontal(page)
+  await revisarAccesibilidad('tarjeta con características')
+
+  // Vista previa: las características completas, sin el detalle del género.
+  await tarjeta.getByRole('button', { name: `Opciones de ${NOMBRE}` }).click()
+  await page.getByRole('menuitem', { name: 'Ver detalle de especie' }).click()
+  const vistaPrevia = page.getByRole('dialog', { name: 'Detalle de especie' })
+  await expect(vistaPrevia.getByText(CARACTERISTICAS)).toBeVisible()
+  await expect(vistaPrevia).not.toContainText(DETALLE_DEL_GENERO)
+  await revisarAccesibilidad('vista previa con características')
+  await vistaPrevia.getByRole('link', { name: 'Abrir ficha completa' }).click()
+
+  // Ficha: los dos textos, completos, en «Datos de la planta».
+  const datos = page.getByRole('region', { name: 'Datos de la planta' })
+  await expect(
+    datos.getByText('Características de la especie', { exact: true }),
+  ).toBeVisible()
+  await expect(datos.getByText(CARACTERISTICAS)).toBeVisible()
+  await expect(
+    datos.getByText('Sobre el género', { exact: true }),
+  ).toBeVisible()
+  await expect(datos.getByText(DETALLE_DEL_GENERO)).toBeVisible()
+  await sinDesplazamientoHorizontal(page)
+  await revisarAccesibilidad('ficha con características')
+})
+
 test(
   'el CSV lleva el identificador y las notas al final',
   { tag: '@logica' },

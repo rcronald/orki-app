@@ -30,7 +30,7 @@ vi.mock('../photos/load.ts', () => ({
 }))
 
 const PLANT_ID = '6f1c2a4e-8b3d-4e5f-9a7b-0c1d2e3f4a5b'
-const GENUS = { id: 'genero-cattleya', name: 'Cattleya' }
+const GENUS = { id: 'genero-cattleya', name: 'Cattleya', details: null }
 
 function cattleya(notes: string | null = null): CollectionPlant {
   return plant({

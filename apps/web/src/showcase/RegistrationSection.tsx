@@ -48,6 +48,7 @@ const AMABILIS_SPECIES = {
   scientificName: 'Phalaenopsis amabilis',
   type: 'species',
   status: 'validated',
+  characteristics: null,
 } as const
 
 const KNOWN_PLANTS: readonly CollectionPlant[] = [
@@ -251,9 +252,14 @@ function samplePlant(insert: NewPlantInsert): CollectionPlant {
           scientificName: linked.scientificName,
           type: linked.type,
           status: linked.status,
+          characteristics: null,
         }
       : null,
-    genus: genus ?? { id: insert.genus_id, name: '' },
+    genus: {
+      id: genus?.id ?? insert.genus_id,
+      name: genus?.name ?? '',
+      details: null,
+    },
     type: linked?.type ?? insert.type,
     validation: linked ? 'validated' : 'pending',
     status: 'active',

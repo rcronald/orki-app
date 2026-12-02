@@ -18,16 +18,22 @@ import {
   type OwnershipExtras,
 } from './ownership.ts'
 
-const MASDEVALLIA = { id: 'genus-masd', name: 'Masdevallia' }
-const MAXILLARIA = { id: 'genus-max', name: 'Maxillaria' }
-const DENDROBIUM = { id: 'genus-den', name: 'Dendrobium' }
+const MASDEVALLIA = { id: 'genus-masd', name: 'Masdevallia', details: null }
+const MAXILLARIA = { id: 'genus-max', name: 'Maxillaria', details: null }
+const DENDROBIUM = { id: 'genus-den', name: 'Dendrobium', details: null }
 
 function species(
   id: string,
   scientificName: string,
   type: 'species' | 'hybrid' = 'species',
 ) {
-  return { id, scientificName, type, status: 'validated' as const }
+  return {
+    id,
+    scientificName,
+    type,
+    status: 'validated' as const,
+    characteristics: null,
+  }
 }
 
 // Una colección realista: varias especies, ejemplares repetidos, un nombre por
@@ -414,6 +420,7 @@ describe('answerOwnership: rendimiento', () => {
     const genera = Array.from({ length: 60 }, (_, i) => ({
       id: `genus-${i}`,
       name: word(6 + (i % 6)).replace(/^./, (c) => c.toUpperCase()),
+      details: null,
     }))
     const speciesList = Array.from({ length: 600 }, (_, i) => {
       const genus = genera[i % genera.length]

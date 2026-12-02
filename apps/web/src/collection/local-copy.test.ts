@@ -274,6 +274,56 @@ describe('formato de la copia', () => {
     expect(await keysRaw(name)).toEqual(['user_a'])
   })
 
+  it('guarda las características de la especie y el detalle del género (#356) y los lee igual', async () => {
+    const storage = createIndexedDbCopyStorage(freshDbName())
+    const withTexts = plant({
+      species: {
+        id: 'species-amabilis',
+        scientificName: 'Phalaenopsis amabilis',
+        type: 'species',
+        status: 'validated',
+        characteristics: 'Epífita de flores blancas y duraderas.',
+      },
+      genus: {
+        id: 'genus-phal',
+        name: 'Phalaenopsis',
+        details: 'Epífitas de hojas anchas, sin pseudobulbos.',
+      },
+    })
+    await storage.write(copyFor('user_a', { plants: [withTexts] }))
+    const copy = await storage.read('user_a')
+    expect(copy?.plants).toEqual([withTexts])
+  })
+
+  it('una copia anterior al #356 se conserva, sin características ni detalle del género', async () => {
+    const name = freshDbName()
+    const linked = plant({ code: 'PHA-001' })
+    const unlinked = plant({ species: null, displayNameIsScientific: false })
+    const old = toStoredCopy(copyFor('user_a', { plants: [linked, unlinked] }))
+    // Como la guardaba la app antes del #356: la especie y el género sin los
+    // textos del catálogo, mismo formato.
+    const legacy = {
+      ...old,
+      plants: old.plants.map((stored) => {
+        const genus: Partial<typeof stored.genus> = { ...stored.genus }
+        delete genus.details
+        if (stored.species === null) return { ...stored, genus }
+        const species: Partial<typeof stored.species> = { ...stored.species }
+        delete species.characteristics
+        return { ...stored, species, genus }
+      }),
+    }
+    expect(legacy.plants[0]?.species).not.toHaveProperty('characteristics')
+    expect(legacy.plants[0]?.genus).not.toHaveProperty('details')
+    await putRaw(name, legacy)
+
+    const copy = await createIndexedDbCopyStorage(name).read('user_a')
+    expect(copy?.plants).toEqual([linked, unlinked])
+    expect(copy?.plants[0]?.species?.characteristics).toBeNull()
+    expect(copy?.plants[0]?.genus.details).toBeNull()
+    expect(await keysRaw(name)).toEqual(['user_a'])
+  })
+
   it('una copia sin extras se guarda con listas vacías', () => {
     const stored = toStoredCopy(copyFor('user_a', { extras: {} }))
     expect(stored.speciesNames).toEqual([])

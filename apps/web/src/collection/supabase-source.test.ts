@@ -119,8 +119,9 @@ describe('lectura de la colección desde Supabase', () => {
           scientificName: 'Phalaenopsis amabilis',
           type: 'species',
           status: 'validated',
+          characteristics: null,
         },
-        genus: { id: 'genus-phal', name: 'Phalaenopsis' },
+        genus: { id: 'genus-phal', name: 'Phalaenopsis', details: null },
         type: 'species',
         validation: 'validated',
         status: 'active',
@@ -153,6 +154,42 @@ describe('lectura de la colección desde Supabase', () => {
     expect((await load()).map(({ code, notes }) => ({ code, notes }))).toEqual([
       { code: 'CAT-012', notes: 'Primera vara.\nRiego.' },
       { code: 'PHA-001', notes: null },
+    ])
+  })
+
+  it('pide las características de la especie y el detalle del género (#356) y los pasa al modelo', async () => {
+    expect(COLLECTION_PLANT_SELECT).toContain(
+      'species:species_id (id, scientific_name, type, status, characteristics)',
+    )
+    expect(COLLECTION_PLANT_SELECT).toContain(
+      'genus:genus_id (id, name, details)',
+    )
+    const species = plantRow().species
+    if (species === null) throw new Error('Sin especie')
+    table = [
+      plantRow({
+        id: 'p1',
+        species: { ...species, characteristics: 'Epífita de flores blancas.' },
+        genus: { id: 'genus-phal', name: 'Phalaenopsis', details: 'Epífitas.' },
+      }),
+      // Vacío o sin el campo (una respuesta anterior): sin texto.
+      plantRow({
+        id: 'p2',
+        species: { ...species, characteristics: '  ' },
+        genus: { id: 'genus-phal', name: 'Phalaenopsis' },
+      }),
+      plantRow({ id: 'p3', species: null }),
+    ]
+
+    expect(
+      (await load()).map((plant) => [
+        plant.species?.characteristics,
+        plant.genus.details,
+      ]),
+    ).toEqual([
+      ['Epífita de flores blancas.', 'Epífitas.'],
+      [null, null],
+      [undefined, null],
     ])
   })
 

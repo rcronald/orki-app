@@ -11,23 +11,26 @@ import { Icon } from '../components/ui/Icon.tsx'
 import { TextField } from '../components/ui/TextField.tsx'
 import type { CatalogGenusDetail } from '../lib/catalogAdmin.ts'
 import {
+  cleanCatalogText,
   cleanGenusName,
   toCatalogWriteError,
+  validateGenusInput,
   withFinalDot,
   type WrittenGenus,
 } from '../lib/catalogWrites.ts'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
+import { CatalogNoteField } from './CatalogNoteField.tsx'
 import { BACKOFFICE_CONFIRM } from './confirm.ts'
 import { InlineForm } from './InlineForm.tsx'
 import { LoadError } from './parts.tsx'
 import { revealPanel, SIDE_PANEL } from './side-panel.ts'
 import type { CatalogAdminSource } from './source.ts'
-import { speciesCountText } from './texts.ts'
+import { GENUS_DETAILS_HINT, speciesCountText } from './texts.ts'
 import { useRemoteData } from './useRemoteData.ts'
 
 // Edición de un género (#107), en un panel junto a la tabla de géneros:
-// nombre (con o sin el signo «×» de los nothogéneros) y acceso rápido, sus
-// abreviaturas (añadir, editar, quitar) y la baja, solo sin especies.
+// nombre (con o sin el signo «×» de los nothogéneros), detalle (#353) y acceso
+// rápido, sus abreviaturas (añadir, editar, quitar) y la baja, solo sin especies.
 //
 // Marcar o quitar el acceso rápido cambia los chips del formulario de
 // registro de todos los usuarios: se confirma diciéndolo.
@@ -112,7 +115,7 @@ export function GenusPanel({
       ) : (
         <>
           <GenusForm
-            key={`${genus.id}-${genus.name}-${genus.isQuickAccess}`}
+            key={`${genus.id}-${genus.name}-${genus.isQuickAccess}-${genus.details ?? ''}`}
             genus={genus}
             source={source}
             onSaved={(written, before) =>
@@ -140,10 +143,16 @@ function genusSavedMessage(
         ? `«${written.name}» sale ahora como chip de acceso rápido en el registro.`
         : `«${written.name}» ya no sale como chip de acceso rápido en el registro.`,
     )
+  if (before.details !== written.details)
+    parts.push(
+      written.details === null
+        ? `Se quitó el detalle de «${written.name}».`
+        : `Se guardó el detalle de «${written.name}».`,
+    )
   return parts.join(' ') || `Se guardó el género «${written.name}».`
 }
 
-// Nombre y acceso rápido -----------------------------------------------------------
+// Nombre, detalle y acceso rápido -----------------------------------------------------------
 
 function GenusForm({
   genus,
@@ -156,16 +165,33 @@ function GenusForm({
 }) {
   const id = useId()
   const nameRef = useRef<HTMLInputElement>(null)
+  const detailsRef = useRef<HTMLTextAreaElement>(null)
   const [name, setName] = useState(genus.name)
+  const [details, setDetails] = useState(genus.details ?? '')
   const [quick, setQuick] = useState(genus.isQuickAccess)
   const [nameError, setNameError] = useState<string | null>(null)
+  const [detailsError, setDetailsError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
 
   const clean = cleanGenusName(name)
-  const changed = clean !== genus.name || quick !== genus.isQuickAccess
+  const cleanDetails = cleanCatalogText(details)
+  const detailsChanged = cleanDetails !== (genus.details ?? '')
+  const changed =
+    clean !== genus.name || quick !== genus.isQuickAccess || detailsChanged
+
+  // Un error de un campo va junto a él, con el foco en él.
+  const showFieldError = (field: 'details' | 'name', message: string) => {
+    if (field === 'details') {
+      setDetailsError(message)
+      detailsRef.current?.focus()
+    } else {
+      setNameError(message)
+      nameRef.current?.focus()
+    }
+  }
 
   const save = async () => {
     setSaving(true)
@@ -174,6 +200,7 @@ function GenusForm({
       const written = await source.updateGenus(genus.id, {
         name: clean,
         isQuickAccess: quick,
+        details: cleanDetails,
       })
       setSaving(false)
       setConfirming(false)
@@ -183,9 +210,11 @@ function GenusForm({
       const error = toCatalogWriteError(caught)
       if (error.field) {
         setConfirming(false)
-        setNameError(error.message)
         setFormError(null)
-        nameRef.current?.focus()
+        showFieldError(
+          error.field === 'details' ? 'details' : 'name',
+          error.message,
+        )
       } else if (confirming) {
         setDialogError(error.message)
       } else {
@@ -198,11 +227,24 @@ function GenusForm({
     event.preventDefault()
     if (saving || !changed) return
     setName(clean)
+    setDetails(cleanDetails)
     setNameError(null)
+    setDetailsError(null)
     setFormError(null)
     if (clean === '') {
-      setNameError('Escribe el nombre del género.')
-      nameRef.current?.focus()
+      showFieldError('name', 'Escribe el nombre del género.')
+      return
+    }
+    const invalid = validateGenusInput({
+      name: clean,
+      isQuickAccess: quick,
+      details: cleanDetails,
+    })
+    if (invalid) {
+      showFieldError(
+        invalid.field === 'details' ? 'details' : 'name',
+        invalid.message,
+      )
       return
     }
     if (quick !== genus.isQuickAccess) {
@@ -224,7 +266,7 @@ function GenusForm({
         id={`${id}-titulo`}
         className="text-sm font-semibold text-neutral-900"
       >
-        Nombre y acceso rápido
+        Nombre, detalle y acceso rápido
       </h3>
       <TextField
         ref={nameRef}
@@ -236,6 +278,14 @@ function GenusForm({
         spellCheck={false}
         error={nameError}
         hint={`Una palabra; un nothogénero lleva «× » delante (× Rhyncholaeliocattleya). Cambiar el nombre no cambia el nombre científico de sus ${speciesCountText(genus.speciesCount)}.`}
+      />
+      <CatalogNoteField
+        ref={detailsRef}
+        label="Detalle"
+        hint={GENUS_DETAILS_HINT}
+        value={details}
+        onChange={setDetails}
+        error={detailsError}
       />
       <div className="flex items-start gap-space-2">
         <input
@@ -309,6 +359,13 @@ function GenusForm({
                 <p>
                   También se guarda el nombre nuevo: «{genus.name}» pasa a
                   llamarse «{clean}».
+                </p>
+              )}
+              {detailsChanged && (
+                <p>
+                  {cleanDetails === ''
+                    ? 'También se quita el detalle del género.'
+                    : 'También se guarda el detalle del género.'}
                 </p>
               )}
             </>

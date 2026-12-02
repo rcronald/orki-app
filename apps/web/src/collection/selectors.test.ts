@@ -43,6 +43,7 @@ const intermedia = plant({
     scientificName: 'Phalaenopsis × intermedia',
     type: 'hybrid',
     status: 'imported',
+    characteristics: null,
   },
   type: 'hybrid',
   createdAt: '2026-11-05T10:00:00+00:00',
@@ -75,7 +76,7 @@ const lost = plant({
 })
 const gifted = plant({
   displayName: 'Dendrobium nobile',
-  genus: { id: 'genus-den', name: 'Dendrobium' },
+  genus: { id: 'genus-den', name: 'Dendrobium', details: null },
   status: 'gifted',
   createdAt: '2026-11-07T10:00:00+00:00',
 })
@@ -124,7 +125,9 @@ describe('contadores', () => {
 
   it('un género con el mismo nombre pero otro id cuenta aparte', () => {
     // No debería pasar (nombre único en el catálogo), pero el id manda.
-    const other = plant({ genus: { id: 'otro', name: 'Phalaenopsis' } })
+    const other = plant({
+      genus: { id: 'otro', name: 'Phalaenopsis', details: null },
+    })
     expect(countGenera([amabilis, other])).toBe(2)
   })
 })

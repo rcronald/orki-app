@@ -148,6 +148,8 @@ export interface CatalogSpeciesDetail {
   status: SpeciesStatus
   source: SpeciesSource
   sourceRef: string | null
+  /** Principales características (#353), hasta 240 caracteres; null si no tiene. */
+  characteristics: string | null
   createdAt: string
   updatedAt: string
   /** Sinónimos y nombres comunes, en orden alfabético. */
@@ -519,7 +521,7 @@ export async function getCatalogSummary({
 // que SPECIES_PHOTO_SELECT (lib/referencePhotos.ts), escritas aquí para que
 // el cliente tipado infiera la forma.
 const DETAIL_SELECT =
-  'id, scientific_name, genus_id, type, status, source, source_ref, created_at, updated_at, genera(name), species_names(id, name, type, language), species_photos(medium_path, medium_width, medium_height, thumbnail_path, thumbnail_width, thumbnail_height, author_name, license, source, source_url, is_modified)'
+  'id, scientific_name, genus_id, type, status, source, source_ref, characteristics, created_at, updated_at, genera(name), species_names(id, name, type, language), species_photos(medium_path, medium_width, medium_height, thumbnail_path, thumbnail_width, thumbnail_height, author_name, license, source, source_url, is_modified)'
 
 /**
  * Detalle de una especie, con sus sinónimos y nombres comunes; null si no
@@ -546,6 +548,7 @@ export async function getSpeciesDetail(
     status: row.status,
     source: row.source,
     sourceRef: row.source_ref,
+    characteristics: row.characteristics,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     names: row.species_names
@@ -585,6 +588,8 @@ export interface CatalogGenusDetail {
   id: string
   name: string
   isQuickAccess: boolean
+  /** Detalle del género (#353), hasta 240 caracteres; null si no tiene. */
+  details: string | null
   /** En orden alfabético. */
   abbreviations: { id: string; abbreviation: string }[]
   speciesCount: number
@@ -603,7 +608,7 @@ export async function getGenusDetail(
     supabase
       .from('genera')
       .select(
-        'id, name, is_quick_access, genus_abbreviations(id, abbreviation)',
+        'id, name, is_quick_access, details, genus_abbreviations(id, abbreviation)',
       )
       .eq('id', id),
     signal,
@@ -636,6 +641,7 @@ export async function getGenusDetail(
     id: row.id,
     name: row.name,
     isQuickAccess: row.is_quick_access,
+    details: row.details,
     abbreviations: row.genus_abbreviations
       .map((item) => ({ id: item.id, abbreviation: item.abbreviation }))
       .sort((a, b) => collator.compare(a.abbreviation, b.abbreviation)),

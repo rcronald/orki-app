@@ -16,12 +16,14 @@ import {
 } from '../lib/catalogWrites.ts'
 import type { SpeciesStatus, SpeciesType } from '../lib/database.ts'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
+import { CatalogNoteField } from './CatalogNoteField.tsx'
 import { BACKOFFICE_CONFIRM } from './confirm.ts'
 import { SelectField } from './parts.tsx'
 import { GenusPicker, type PickedGenus } from './GenusPicker.tsx'
 import type { CatalogAdminSource } from './source.ts'
 import {
   formatCount,
+  SPECIES_CHARACTERISTICS_HINT,
   STATUS_LABEL,
   STATUS_OPTIONS,
   TYPE_LABEL,
@@ -29,7 +31,7 @@ import {
 } from './texts.ts'
 
 // Formulario de alta y de edición de una especie: nombre científico, género
-// (con el buscador de géneros), tipo y estado.
+// (con el buscador de géneros), tipo, estado y características (#353).
 //
 // - Antes de enviar recorta los espacios y comprueba que haya nombre y
 //   género; la base lo vuelve a comprobar todo y sus rechazos se muestran
@@ -41,7 +43,9 @@ import {
 //   entrada de la lista curada de híbridos la puede revertir la carga.
 // - Desde la cola de propuestas (#140, prop `proposal`) es un alta con el
 //   nombre, el género y el tipo del grupo ya rellenos, sin elegir el estado
-//   (la especie nace validada) y guardada con la función de la propuesta.
+//   (la especie nace validada) ni las características (esa función no las
+//   recibe: se escriben después, al editarla) y guardada con la función de la
+//   propuesta.
 
 /** Alta desde un grupo de la cola de propuestas. */
 export interface SpeciesFormProposal {
@@ -110,6 +114,9 @@ export function SpeciesForm({
   const [status, setStatus] = useState<SpeciesStatus>(
     species?.status ?? 'validated',
   )
+  const [characteristics, setCharacteristics] = useState(
+    species?.characteristics ?? '',
+  )
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -131,6 +138,7 @@ export function SpeciesForm({
     genusId: genus?.id ?? null,
     type,
     status,
+    characteristics,
   })
 
   const showError = (error: CatalogWriteError) => {
@@ -348,6 +356,17 @@ export function SpeciesForm({
           />
         )}
       </div>
+
+      {!proposal && (
+        <CatalogNoteField
+          id={fieldId('characteristics')}
+          label="Características"
+          hint={SPECIES_CHARACTERISTICS_HINT}
+          value={characteristics}
+          onChange={setCharacteristics}
+          error={errors.characteristics}
+        />
+      )}
 
       <p aria-live="polite" className="text-sm text-neutral-900">
         {propagationText}

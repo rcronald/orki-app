@@ -427,7 +427,7 @@ describe('CollectionProvider con copia local (#18)', () => {
   describe('sinónimos y abreviaturas que faltan (#274)', () => {
     const RLC = plant({
       species: null,
-      genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya' },
+      genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya', details: null },
     })
 
     let retry: (() => void) | null = null

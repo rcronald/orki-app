@@ -21,6 +21,7 @@ import {
   CatalogWriteError,
   withFinalDot,
   MAX_BATCH_SPECIES,
+  validateGenusInput,
   validateSpeciesInput,
   type CatalogWriteProblem,
   type MergeName,
@@ -29,6 +30,7 @@ import {
   type SkippedMergeName,
   type SpeciesInput,
   type SpeciesMergePreview,
+  type WrittenGenus,
   type WrittenSpecies,
 } from '../lib/catalogWrites.ts'
 import type { GenusSearchResult } from '../lib/catalogSearch.ts'
@@ -59,13 +61,17 @@ import type {
 // validada si era importada y una memoria de las claves absorbidas. La cola de
 // propuestas trae unos grupos de ejemplo (con la foto de muestra) que se
 // resuelven con las reglas de la base: todas las plantas del grupo a la vez y,
-// si el grupo ya no está, 0 plantas sin error.
+// si el grupo ya no está, 0 plantas sin error. Algunos géneros traen su
+// detalle y algunas especies sus características (#353), con el mismo tope y
+// la misma limpieza que la base; la fusión hereda las de la absorbida si la
+// conservada no tiene.
 
 interface SampleGenus {
   id: string
   name: string
   abbreviations: string[]
   isQuickAccess: boolean
+  details: string | null
 }
 
 interface SampleName {
@@ -82,6 +88,7 @@ interface SampleSpecies {
   status: SpeciesStatus
   source: SpeciesSource
   sourceRef: string | null
+  characteristics: string | null
   names: SampleName[]
   plants: number
 }
@@ -89,6 +96,28 @@ interface SampleSpecies {
 function uuid(prefix: number, index: number): string {
   const hex = (prefix * 10000 + index).toString(16).padStart(12, '0')
   return `00000000-0000-4000-8000-${hex}`
+}
+
+/** Detalle de algunos géneros (#353); los demás, sin él. */
+const GENUS_DETAILS: Record<string, string> = {
+  Phalaenopsis:
+    'Epífitas sin pseudobulbos, de hojas anchas y carnosas. Varas largas con flores planas que duran semanas.',
+  Cattleya:
+    'Epífitas con pseudobulbos y una o dos hojas gruesas. Flores grandes, a menudo fragantes, con el labelo vistoso.',
+  Vanda:
+    'Epífitas de crecimiento vertical y raíces aéreas gruesas. Piden mucha luz, calor y humedad.',
+}
+
+/** Características de algunas especies (#353); las demás, sin ellas. */
+const CHARACTERISTICS: Record<string, string> = {
+  'Phalaenopsis amabilis':
+    'Flores blancas, grandes y planas, con el labelo marcado de amarillo. Hojas anchas y carnosas. Luz filtrada, calor y humedad constantes.',
+  'Cattleya trianae':
+    'Flores grandes y fragantes, de lila pálido a blanco, con el labelo púrpura intenso. Florece a comienzos de año.',
+  'Vanda coerulea':
+    'Flores de azul lavanda con un dibujo de red más oscuro. Raíces aéreas: mucha luz y riego diario en verano.',
+  'Masdevallia veitchiana':
+    'Flores triangulares de naranja intenso con pelillos púrpura. De montaña: fresca, húmeda y a media sombra.',
 }
 
 const GENERA: SampleGenus[] = [
@@ -106,6 +135,7 @@ const GENERA: SampleGenus[] = [
   name: name as string,
   abbreviations: abbreviations as string[],
   isQuickAccess: isQuickAccess as boolean,
+  details: GENUS_DETAILS[name as string] ?? null,
 }))
 
 const EPITHETS: Record<string, string[]> = {
@@ -313,6 +343,7 @@ function buildSpecies(): SampleSpecies[] {
             : source === 'gbif'
               ? String(2828000 + index)
               : null,
+        characteristics: CHARACTERISTICS[scientificName] ?? null,
         names: [
           ...(SYNONYMS[scientificName] ?? []).map((name) => ({
             name,
@@ -406,7 +437,13 @@ function speciesValues(item: SampleSpecies): AuditValues {
     status: item.status,
     source: item.source,
     source_ref: item.sourceRef,
+    characteristics: item.characteristics,
   }
+}
+
+/** El texto como lo guarda la base: limpio, o null si queda en blanco. */
+function cleanNote(value: string): string | null {
+  return cleanCatalogText(value) || null
 }
 
 function nameValues(speciesId: string, name: SampleName): AuditValues {
@@ -829,6 +866,13 @@ export function createSampleCatalogSource(
     status: item.status,
     source: item.source,
     sourceRef: item.sourceRef,
+    characteristics: item.characteristics,
+  })
+  const writtenGenus = (genus: SampleGenus): WrittenGenus => ({
+    id: genus.id,
+    name: genus.name,
+    isQuickAccess: genus.isQuickAccess,
+    details: genus.details,
   })
 
   /** Las dos especies de una fusión, con los rechazos de la base. */
@@ -1037,6 +1081,7 @@ export function createSampleCatalogSource(
           status: row.status,
           source: row.source,
           sourceRef: row.sourceRef,
+          characteristics: item.characteristics,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
           names: item.names.map((name, index) => ({
@@ -1101,6 +1146,7 @@ export function createSampleCatalogSource(
           id: genus.id,
           name: genus.name,
           isQuickAccess: genus.isQuickAccess,
+          details: genus.details,
           abbreviations: genus.abbreviations.map((abbreviation, index) => ({
             id: abbreviationId(genus.id, index),
             abbreviation,
@@ -1180,24 +1226,30 @@ export function createSampleCatalogSource(
     createGenus: (input) =>
       respond(undefined, () => {
         const name = checkGenus(input.name, null)
+        const invalid = validateGenusInput(input)
+        if (invalid) throw invalid
         nextId += 1
         const genus: SampleGenus = {
           id: uuid(4, nextId),
           name,
           abbreviations: [],
           isQuickAccess: input.isQuickAccess,
+          details: cleanNote(input.details),
         }
         genera.push(genus)
-        return { id: genus.id, name, isQuickAccess: genus.isQuickAccess }
+        return writtenGenus(genus)
       }),
     updateGenus: (id, input) =>
       respond(undefined, () => {
         const genus = findGenus(id)
         const name = cleanGenusName(input.name)
         if (name !== genus.name) checkGenus(name, id)
+        const invalid = validateGenusInput(input)
+        if (invalid) throw invalid
         genus.name = name
         genus.isQuickAccess = input.isQuickAccess
-        return { id, name, isQuickAccess: genus.isQuickAccess }
+        genus.details = cleanNote(input.details)
+        return writtenGenus(genus)
       }),
     deleteGenus: (id) =>
       respond(undefined, () => {
@@ -1242,6 +1294,7 @@ export function createSampleCatalogSource(
           status: input.status,
           source: 'curated',
           sourceRef: null,
+          characteristics: cleanNote(input.characteristics),
           names: [],
           plants: 0,
         }
@@ -1274,6 +1327,7 @@ export function createSampleCatalogSource(
         item.scientificName = name
         item.genusId = input.genusId ?? item.genusId
         item.type = input.type
+        item.characteristics = cleanNote(input.characteristics)
         // Como el disparador de la base: una importada editada pasa a validada.
         item.status =
           changed && item.status === 'imported' && input.status === 'imported'
@@ -1382,6 +1436,12 @@ export function createSampleCatalogSource(
         }
         const keptValidated = kept.status === 'imported'
         if (keptValidated) kept.status = 'validated'
+        // Como merge_species() (#354): la conservada mantiene sus
+        // características y, si no tiene, hereda las de la absorbida.
+        const characteristicsInherited =
+          kept.characteristics === null && merged.characteristics !== null
+        if (characteristicsInherited)
+          kept.characteristics = merged.characteristics
         const values = diff(keptBefore, speciesValues(kept))
         if (values)
           changes.unshift({
@@ -1424,6 +1484,7 @@ export function createSampleCatalogSource(
             .filter((item) => item.skipped !== null)
             .map((item) => item.name.name),
           kept_validated: keptValidated,
+          characteristics_inherited: characteristicsInherited,
         }
         const actionId = `fusion-de-muestra-${history.length + 1}`
         record(kept.id, changes, {
@@ -1477,7 +1538,10 @@ export function createSampleCatalogSource(
       }),
     createSpeciesFromProposal: (key, input) =>
       respond(undefined, () => {
-        const name = checkSpecies({ ...input, status: 'validated' }, null)
+        const name = checkSpecies(
+          { ...input, status: 'validated', characteristics: '' },
+          null,
+        )
         const group = takeProposal(key)
         if (!group) return { plantCount: 0, speciesId: null }
         nextId += 1
@@ -1489,6 +1553,7 @@ export function createSampleCatalogSource(
           status: 'validated',
           source: 'user_proposal',
           sourceRef: null,
+          characteristics: null,
           names: [],
           plants: group.plantCount,
         }

@@ -51,6 +51,7 @@ const MAXIMA = plant({
     scientificName: 'Cattleya maxima',
     type: 'species',
     status: 'validated',
+    characteristics: null,
   },
 })
 const SAVED_AT = '2026-11-20T08:00:00.000Z'

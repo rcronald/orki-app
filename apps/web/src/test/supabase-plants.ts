@@ -100,6 +100,7 @@ export function rowOf(plant: CollectionPlant): CollectionPlantRow {
           scientific_name: plant.species.scientificName,
           type: plant.species.type,
           status: plant.species.status,
+          characteristics: plant.species.characteristics,
         }
       : null,
     genus: plant.genus,

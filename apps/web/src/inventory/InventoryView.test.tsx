@@ -641,7 +641,7 @@ describe('InventoryView: buscador', () => {
   // Con origen y apodo, para buscar por ellos.
   const oncidium = specimen({
     displayName: 'Oncidium Sharry Baby',
-    genus: { id: 'genus-onc', name: 'Oncidium' },
+    genus: { id: 'genus-onc', name: 'Oncidium', details: null },
     nickname: 'La de chocolate',
     origin: 'Feria de Miraflores',
     createdAt: '2026-08-01T10:00:00+00:00',

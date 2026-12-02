@@ -150,7 +150,10 @@ algún borrado, la app nunca lee la copia de un id distinto del activo.
   puede deducir: `photoCount` (#184) falta en las copias guardadas antes y
   `fromStoredCopy()` lo toma de la principal (1 si hay foto, 0 si no) hasta
   la siguiente lectura de la red, en lugar de descartar la copia de quien
-  abre la app actualizada sin conexión. Desde el #186 la foto principal se
+  abre la app actualizada sin conexión. Igual con las características de la
+  especie y el detalle del género (#356), que viajan dentro de la especie y
+  el género de cada planta: en una copia anterior faltan y se leen como
+  `null` (sin texto) hasta la siguiente lectura. Desde el #186 la foto principal se
   lee de `plant_photos` y no de las columnas de foto de `plants`, pero la
   planta en memoria conserva los mismos campos (`photoPath`,
   `thumbnailPath` y `photoInBloom`, los de la principal): el formato no
@@ -224,10 +227,10 @@ algún borrado, la app nunca lee la copia de un id distinto del activo.
   `collection/local-copy.test.ts`.
 - **Tamaño** (estimado, no medido en un dispositivo):
 
-  | Colección | Miniaturas (tope de 30 kB, WebP de 400 px) | Copia en IndexedDB |
-  | --- | --- | --- |
-  | 100 plantas con foto | hasta 3 MB (unos 1,8 MB con 18 kB típicos) | unos 120 KiB |
-  | 300 plantas con foto | hasta 9 MB (unos 5,4 MB) | unos 360 KiB |
+  | Colección            | Miniaturas (tope de 30 kB, WebP de 400 px) | Copia en IndexedDB |
+  | -------------------- | ------------------------------------------ | ------------------ |
+  | 100 plantas con foto | hasta 3 MB (unos 1,8 MB con 18 kB típicos) | unos 120 KiB       |
+  | 300 plantas con foto | hasta 9 MB (unos 5,4 MB)                   | unos 360 KiB       |
 
   La copia se midió serializando 100 y 300 plantas con todos los campos
   llenos y 5 sinónimos por especie. Las miniaturas, por el tope de

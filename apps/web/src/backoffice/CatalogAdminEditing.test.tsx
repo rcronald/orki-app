@@ -96,6 +96,7 @@ function detail(id: string, extra: Record<string, unknown> = {}) {
     status: 'imported',
     source: 'col',
     source_ref: '4F1',
+    characteristics: null,
     created_at: '2026-11-20T14:37:00+00:00',
     updated_at: '2026-11-21T08:15:00+00:00',
     genera: { name: 'Phalaenopsis' },
@@ -120,6 +121,7 @@ function writtenRow(extra: Record<string, unknown> = {}) {
     status: 'validated',
     source: 'col',
     source_ref: '4F1',
+    characteristics: null,
     created_at: '2026-11-20T14:37:00+00:00',
     updated_at: '2026-11-21T08:15:00+00:00',
     ...extra,
@@ -330,6 +332,13 @@ describe('Backoffice: escritura de especies', () => {
     await pickGenus(user, form, 'van', /Vanda/)
     expect(name).toHaveValue('Vanda ')
     await user.type(name, '  tricolor ')
+    const characteristics = within(form).getByRole('textbox', {
+      name: 'Características',
+    })
+    expect(characteristics).toHaveAccessibleDescription(
+      /^Opcional\. Lo principal de la especie .* 0 de 240 caracteres$/,
+    )
+    await user.type(characteristics, 'Flores  moteadas.')
     await user.click(within(form).getByRole('button', { name: 'Dar de alta' }))
 
     await waitFor(() =>
@@ -340,6 +349,7 @@ describe('Backoffice: escritura de especies', () => {
       new_genus_id: VANDA,
       new_type: 'species',
       new_status: 'validated',
+      new_characteristics: 'Flores moteadas.',
     })
     expect(
       await findAnnouncement(
@@ -499,6 +509,7 @@ describe('Backoffice: escritura de especies', () => {
       new_genus_id: PHAL,
       new_type: 'hybrid',
       new_status: 'imported',
+      new_characteristics: '',
     })
     expect(
       await findAnnouncement(/Pasó a «Validada» porque era importada/),
@@ -534,6 +545,116 @@ describe('Backoffice: escritura de especies', () => {
     expect(requestsTo('rpc/update_catalog_species')[0]?.body).toMatchObject({
       new_type: 'species',
       new_status: 'observed',
+    })
+  })
+
+  it('características: las escribe, avisa si pasan de 240 sin enviar nada y traduce el rechazo de la base', async () => {
+    let sent = 0
+    handlers['rpc/update_catalog_species'] = ({ body }) => {
+      sent += 1
+      return sent === 1
+        ? rejection(400, '22023', 'characteristics_too_long', {
+            max: 240,
+            length: 245,
+          })
+        : jsonResponse(
+            writtenRow({
+              status: 'imported',
+              characteristics: body.new_characteristics,
+            }),
+          )
+    }
+    const user = userEvent.setup()
+    renderAt()
+    const panel = await openDetail(user)
+    expect(
+      await within(panel).findByText('Sin características'),
+    ).toBeInTheDocument()
+    await user.click(
+      within(panel).getByRole('button', { name: 'Editar la especie' }),
+    )
+    const form = within(panel).getByRole('form', { name: 'Editar la especie' })
+    const field = within(form).getByRole('textbox', {
+      name: 'Características',
+    })
+    const save = within(form).getByRole('button', { name: 'Guardar cambios' })
+
+    // Más de 240 caracteres: el error va junto al campo, con el foco.
+    await user.click(field)
+    await user.paste('a'.repeat(241))
+    expect(field).toHaveAccessibleDescription(/241 de 240 caracteres$/)
+    await user.click(save)
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription(
+      /^Las características pueden tener hasta 240 caracteres; ahora tienen 241\./,
+    )
+    expect(field).toHaveFocus()
+    expect(requestsTo('rpc/update_catalog_species')).toHaveLength(0)
+    await expectNoAxeViolations(panel)
+
+    // El rechazo de la base también va junto al campo.
+    await user.clear(field)
+    await user.type(field, 'Flores blancas,\nplanas y duraderas.')
+    await user.click(save)
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(
+        /^Las características pueden tener hasta 240 caracteres; ahora tienen 245\./,
+      ),
+    )
+    expect(field).toHaveFocus()
+
+    // Cambiar solo las características: sin confirmación ni paso a validada.
+    await user.click(save)
+    expect(
+      await findAnnouncement(
+        'Se guardaron las características de «Phalaenopsis especie001».',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(requestsTo('rpc/update_catalog_species')[1]?.body).toEqual({
+      target_species_id: speciesId(1),
+      new_scientific_name: 'Phalaenopsis especie001',
+      new_genus_id: PHAL,
+      new_type: 'species',
+      new_status: 'imported',
+      new_characteristics: 'Flores blancas, planas y duraderas.',
+    })
+  })
+
+  it('características: se muestran en el detalle y borrarlas envía el texto vacío', async () => {
+    const text = 'Flores blancas, planas y duraderas.'
+    handlers.species = ({ url }) =>
+      jsonResponse(
+        detail(url.searchParams.get('id')?.slice(3) ?? '', {
+          characteristics: text,
+        }),
+      )
+    handlers['rpc/update_catalog_species'] = () =>
+      jsonResponse(writtenRow({ status: 'imported', characteristics: null }))
+    const user = userEvent.setup()
+    renderAt()
+    const panel = await openDetail(user)
+    expect(await within(panel).findByText(text)).toBeInTheDocument()
+    await user.click(
+      within(panel).getByRole('button', { name: 'Editar la especie' }),
+    )
+    const form = within(panel).getByRole('form', { name: 'Editar la especie' })
+    const field = within(form).getByRole('textbox', {
+      name: 'Características',
+    })
+    expect(field).toHaveValue(text)
+    expect(field).toHaveAccessibleDescription(/35 de 240 caracteres$/)
+    await user.clear(field)
+    await user.click(
+      within(form).getByRole('button', { name: 'Guardar cambios' }),
+    )
+    expect(
+      await findAnnouncement(
+        'Se quitaron las características de «Phalaenopsis especie001».',
+      ),
+    ).toBeInTheDocument()
+    expect(requestsTo('rpc/update_catalog_species')[0]?.body).toMatchObject({
+      new_characteristics: '',
     })
   })
 

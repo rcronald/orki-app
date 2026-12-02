@@ -39,7 +39,7 @@ export default function PlantPreviewModal({
       {view === 'detail' ? (
         <>
           <PlantMeta plant={plant} />
-          <PlantData plant={plant} canEdit={false} />
+          <PlantData plant={plant} canEdit={false} withGenusDetails={false} />
           {plant.notes && (
             <section>
               <h3 className="font-semibold">Notas</h3>

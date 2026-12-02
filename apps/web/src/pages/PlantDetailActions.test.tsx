@@ -44,8 +44,9 @@ const CATTLEYA = plant({
     scientificName: 'Cattleya maxima',
     type: 'species',
     status: 'validated',
+    characteristics: null,
   },
-  genus: GENERA.cattleya,
+  genus: { ...GENERA.cattleya, details: null },
   createdAt: '2026-11-01T10:00:00+00:00',
 })
 

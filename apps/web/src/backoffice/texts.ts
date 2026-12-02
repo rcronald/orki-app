@@ -66,6 +66,19 @@ function countText(count: number, singular: string, plural: string): string {
   return `${formatCount(count)} ${count === 1 ? singular : plural}`
 }
 
+/** Ayuda del detalle de un género (#353). */
+export const GENUS_DETAILS_HINT =
+  'Opcional. Las características del género en una o dos frases, de una línea.'
+
+/** Ayuda de las características de una especie (#353). */
+export const SPECIES_CHARACTERISTICS_HINT =
+  'Opcional. Lo principal de la especie en una o dos frases, de una línea: se ve en la colección de quien la tenga.'
+
+/** Contador de un texto con tope: «12 de 240 caracteres». */
+export function noteCountText(length: number, max: number): string {
+  return `${formatCount(length)} de ${formatCount(max)} caracteres`
+}
+
 export function speciesCountText(count: number): string {
   return countText(count, 'especie', 'especies')
 }
@@ -192,6 +205,7 @@ export const AUDIT_FIELD_LABEL: Partial<
     ['status', 'Estado'],
     ['source', 'Fuente'],
     ['source_ref', 'Referencia'],
+    ['characteristics', 'Características'],
   ],
   species_names: [
     ['name', 'Nombre'],

@@ -55,6 +55,7 @@ export type CatalogWriteProblem =
   | 'no-species'
   | 'too-many-species'
   | 'source-ref'
+  | 'characteristics-too-long'
   // Sinónimos y nombres comunes.
   | 'name-type-required'
   | 'invalid-language'
@@ -72,6 +73,7 @@ export type CatalogWriteProblem =
   | 'invalid-abbreviation'
   | 'abbreviation-taken'
   | 'abbreviation-not-found'
+  | 'details-too-long'
   // Cola de propuestas.
   | 'group-required'
   // Fotos de referencia (#234).
@@ -87,6 +89,10 @@ export type CatalogWriteField =
   /** El texto de un sinónimo, un nombre común, un género o una abreviatura. */
   | 'text'
   | 'language'
+  /** Las características de una especie (#353). */
+  | 'characteristics'
+  /** El detalle de un género (#353). */
+  | 'details'
 
 /** Datos que acompañan a algunos problemas. */
 export interface CatalogWriteDetails {
@@ -104,8 +110,13 @@ export interface CatalogWriteDetails {
   speciesRole?: 'merged' | 'kept'
   /** Id de la especie que ya no existe (species-not-found de una fusión). */
   speciesId?: string
-  /** Tope del lote (too-many-species). */
+  /**
+   * Tope del lote (too-many-species) o del largo de un texto
+   * (characteristics-too-long, details-too-long).
+   */
   max?: number
+  /** Largo del texto rechazado, ya limpio (characteristics-too-long, details-too-long). */
+  length?: number
   /** Tipo del nombre que ya tiene la especie (duplicate-alternative-name). */
   existingType?: 'synonym' | 'common'
   /** Especies que impiden borrar un género (genus-has-species). */
@@ -138,10 +149,26 @@ const FIELD: Partial<Record<CatalogWriteProblem, CatalogWriteField>> = {
   'similar-genus': 'text',
   'invalid-abbreviation': 'text',
   'abbreviation-taken': 'text',
+  'characteristics-too-long': 'characteristics',
+  'details-too-long': 'details',
 }
 
 function plural(count: number, singular: string, pluralText: string) {
   return `${new Intl.NumberFormat('es').format(count)} ${count === 1 ? singular : pluralText}`
+}
+
+/** «Las características pueden tener hasta 240 caracteres; ahora tienen 251.» */
+function noteTooLongMessage(
+  subject: string,
+  details: CatalogWriteDetails,
+  verb: 'pueden' | 'puede' = 'pueden',
+): string {
+  const max = details.max ?? MAX_CATALOG_NOTE_LENGTH
+  const now =
+    details.length === undefined
+      ? ''
+      : `; ahora ${verb === 'puede' ? 'tiene' : 'tienen'} ${new Intl.NumberFormat('es').format(details.length)}`
+  return `${subject} ${verb} tener hasta ${String(max)} caracteres${now}.`
 }
 
 /** Mensaje en español de un problema, con sus datos. */
@@ -198,6 +225,8 @@ export function catalogWriteMessage(
       return `Se pueden cambiar como mucho ${details.max ?? MAX_BATCH_SPECIES} especies a la vez.`
     case 'source-ref':
       return 'La fuente y la referencia de la especie no son coherentes: otra especie ya tiene esa referencia, o la fuente exige una.'
+    case 'characteristics-too-long':
+      return noteTooLongMessage('Las características', details)
     case 'name-type-required':
       return 'Elige si es un sinónimo o un nombre común.'
     case 'invalid-language':
@@ -242,6 +271,8 @@ export function catalogWriteMessage(
         : 'Esa abreviatura ya es de otro género.'
     case 'abbreviation-not-found':
       return 'Esta abreviatura ya no está en el catálogo.'
+    case 'details-too-long':
+      return noteTooLongMessage('El detalle del género', details, 'puede')
     case 'group-required':
       return 'Falta el grupo de la propuesta: vuelve a cargar la cola.'
     case 'reason-required':
@@ -314,6 +345,8 @@ const REASON: Record<string, CatalogWriteProblem> = {
   group_required: 'group-required',
   reason_required: 'reason-required',
   species_photo_not_found: 'species-photo-not-found',
+  characteristics_too_long: 'characteristics-too-long',
+  details_too_long: 'details-too-long',
 }
 
 // Restricciones del esquema, por si la base rechaza la fila sin pasar por las
@@ -337,6 +370,8 @@ const CONSTRAINT: Record<string, CatalogWriteProblem> = {
   genus_abbreviations_search_key: 'abbreviation-taken',
   genus_abbreviations_abbreviation_clean: 'invalid-abbreviation',
   plants_genus_id_fkey: 'genus-has-plants',
+  species_characteristics_length: 'characteristics-too-long',
+  genera_details_length: 'details-too-long',
 }
 
 interface PostgrestLikeError {
@@ -383,6 +418,7 @@ export function catalogWriteErrorFromDatabase(
                 : undefined,
             speciesId: stringOrUndefined(parsed.species_id),
             max: numberOrUndefined(parsed.max),
+            length: numberOrUndefined(parsed.length),
             existingType:
               parsed.existing_type === 'synonym' ||
               parsed.existing_type === 'common'
@@ -470,6 +506,20 @@ export function cleanCatalogText(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
 
+/**
+ * Tope del detalle de un género y de las características de una especie
+ * (#353), en caracteres y ya limpio; el mismo que la base.
+ */
+export const MAX_CATALOG_NOTE_LENGTH = 240
+
+/**
+ * Caracteres de uno de estos textos como los cuenta la base: ya limpio (los
+ * saltos de línea cuentan como un espacio) y por puntos de código, no UTF-16.
+ */
+export function catalogNoteLength(value: string): number {
+  return [...cleanCatalogText(value)].length
+}
+
 type SpeciesRow = Database['public']['Tables']['species']['Row']
 
 /** Una especie tal como queda tras escribirla. */
@@ -481,6 +531,7 @@ export interface WrittenSpecies {
   status: SpeciesStatus
   source: SpeciesSource
   sourceRef: string | null
+  characteristics: string | null
 }
 
 function toWrittenSpecies(row: SpeciesRow): WrittenSpecies {
@@ -492,6 +543,7 @@ function toWrittenSpecies(row: SpeciesRow): WrittenSpecies {
     status: row.status,
     source: row.source,
     sourceRef: row.source_ref,
+    characteristics: row.characteristics,
   }
 }
 
@@ -501,10 +553,13 @@ export interface SpeciesInput {
   genusId: string | null
   type: SpeciesType
   status: SpeciesStatus
+  /** Principales características; en blanco, la especie se queda sin ellas. */
+  characteristics: string
 }
 
 /**
- * Comprobaciones previas, sin red: nombre y género. Devuelve el primer
+ * Comprobaciones previas, sin red: nombre, género y largo de las
+ * características. Devuelve el primer
  * problema o null. La base vuelve a comprobarlo todo.
  */
 export function validateSpeciesInput(
@@ -513,6 +568,12 @@ export function validateSpeciesInput(
   if (cleanCatalogText(input.scientificName) === '')
     return new CatalogWriteError('name-required')
   if (input.genusId === null) return new CatalogWriteError('genus-required')
+  const length = catalogNoteLength(input.characteristics)
+  if (length > MAX_CATALOG_NOTE_LENGTH)
+    return new CatalogWriteError('characteristics-too-long', {
+      max: MAX_CATALOG_NOTE_LENGTH,
+      length,
+    })
   return null
 }
 
@@ -532,14 +593,15 @@ export async function createCatalogSpecies(
       new_genus_id: input.genusId ?? '',
       new_type: input.type,
       new_status: input.status,
+      new_characteristics: cleanCatalogText(input.characteristics),
     }),
   )
   return toWrittenSpecies(row)
 }
 
 /**
- * Cambia el nombre, el género, el tipo y el estado de una especie, todo a la
- * vez. Si era importada y cambian sus datos, la base la deja validada; si
+ * Cambia el nombre, el género, el tipo, el estado y las características de
+ * una especie, todo a la vez. Si era importada y cambian sus datos, la base la deja validada; si
  * cambian el género o el tipo, los propaga a las plantas enlazadas.
  */
 export async function updateCatalogSpecies(
@@ -556,6 +618,7 @@ export async function updateCatalogSpecies(
       new_genus_id: input.genusId ?? '',
       new_type: input.type,
       new_status: input.status,
+      new_characteristics: cleanCatalogText(input.characteristics),
     }),
   )
   return toWrittenSpecies(row)
@@ -685,17 +748,40 @@ export interface WrittenGenus {
   id: string
   name: string
   isQuickAccess: boolean
+  details: string | null
 }
 
 export interface GenusInput {
   name: string
   isQuickAccess: boolean
+  /** Detalle del género; en blanco, el género se queda sin él. */
+  details: string
 }
 
 type GenusRow = Database['public']['Tables']['genera']['Row']
 
 function toWrittenGenus(row: GenusRow): WrittenGenus {
-  return { id: row.id, name: row.name, isQuickAccess: row.is_quick_access }
+  return {
+    id: row.id,
+    name: row.name,
+    isQuickAccess: row.is_quick_access,
+    details: row.details,
+  }
+}
+
+/** Comprobaciones previas de un género, sin red: nombre y largo del detalle. */
+export function validateGenusInput(
+  input: GenusInput,
+): CatalogWriteError | null {
+  if (cleanCatalogText(input.name) === '')
+    return new CatalogWriteError('name-required')
+  const length = catalogNoteLength(input.details)
+  if (length > MAX_CATALOG_NOTE_LENGTH)
+    return new CatalogWriteError('details-too-long', {
+      max: MAX_CATALOG_NOTE_LENGTH,
+      length,
+    })
+  return null
 }
 
 /**
@@ -710,29 +796,33 @@ export function cleanGenusName(value: string): string {
 export async function createCatalogGenus(
   input: GenusInput,
 ): Promise<WrittenGenus> {
-  requireText(input.name)
+  const invalid = validateGenusInput(input)
+  if (invalid) throw invalid
   const supabase = await client()
   const row = await settleWrite(
     supabase.rpc('create_catalog_genus', {
       new_name: cleanGenusName(input.name),
       new_is_quick_access: input.isQuickAccess,
+      new_details: cleanCatalogText(input.details),
     }),
   )
   return toWrittenGenus(row)
 }
 
-/** Renombra un género y cambia su marca de acceso rápido. */
+/** Renombra un género y cambia su marca de acceso rápido y su detalle. */
 export async function updateCatalogGenus(
   id: string,
   input: GenusInput,
 ): Promise<WrittenGenus> {
-  requireText(input.name)
+  const invalid = validateGenusInput(input)
+  if (invalid) throw invalid
   const supabase = await client()
   const row = await settleWrite(
     supabase.rpc('update_catalog_genus', {
       target_genus_id: id,
       new_name: cleanGenusName(input.name),
       new_is_quick_access: input.isQuickAccess,
+      new_details: cleanCatalogText(input.details),
     }),
   )
   return toWrittenGenus(row)
@@ -1122,8 +1212,14 @@ export async function linkProposalGroup(
   return toResolution(rows)
 }
 
-/** Lo que se escribe de la especie nueva: su estado siempre es "validada". */
-export type ProposalSpeciesInput = Omit<SpeciesInput, 'status'>
+/**
+ * Lo que se escribe de la especie nueva: su estado siempre es "validada" y
+ * nace sin características (la función de la propuesta no las recibe).
+ */
+export type ProposalSpeciesInput = Omit<
+  SpeciesInput,
+  'status' | 'characteristics'
+>
 
 /**
  * Crea la especie (fuente "propuesta de usuario", validada) y le enlaza el
@@ -1134,7 +1230,11 @@ export async function createSpeciesFromProposal(
   group: ProposalGroupKey,
   input: ProposalSpeciesInput,
 ): Promise<ProposalResolution & { speciesId: string | null }> {
-  const invalid = validateSpeciesInput({ ...input, status: 'validated' })
+  const invalid = validateSpeciesInput({
+    ...input,
+    status: 'validated',
+    characteristics: '',
+  })
   if (invalid) throw invalid
   const supabase = await client()
   const rows = await settleWrite(

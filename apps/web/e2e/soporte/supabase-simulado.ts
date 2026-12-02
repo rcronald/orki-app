@@ -134,6 +134,34 @@ function fotoPublica(foto: FotoDeReferencia | undefined) {
   }
 }
 
+/**
+ * Detalle del género o características de la especie (#353), como
+ * private.clean_catalog_note(): limpio, null si queda en blanco; más de 240
+ * caracteres, el rechazo 22023 con su motivo.
+ */
+function notaDeCatalogo(
+  valor: unknown,
+  motivo: 'characteristics_too_long' | 'details_too_long',
+): { texto: string | null } | { error: Respuesta } {
+  const texto =
+    typeof valor === 'string' ? valor.trim().replace(/\s+/g, ' ') : ''
+  const largo = [...texto].length
+  if (largo > 240) {
+    return {
+      error: json(
+        {
+          code: '22023',
+          message: 'texto demasiado largo (simulado)',
+          details: JSON.stringify({ reason: motivo, max: 240, length: largo }),
+          hint: null,
+        },
+        400,
+      ),
+    }
+  }
+  return { texto: texto === '' ? null : texto }
+}
+
 /** Solo las columnas pedidas en `select` (sin embebidos ni alias). */
 function columnas(fila: Record<string, unknown>, select: string | null) {
   if (!select || select.trim() === '*') return fila
@@ -562,9 +590,14 @@ export class SupabaseSimulado {
             scientific_name: especie.scientific_name,
             type: especie.type,
             status: especie.status,
+            characteristics: especie.characteristics ?? null,
           }
         : null,
-      genus: { id: genero.id, name: genero.name },
+      genus: {
+        id: genero.id,
+        name: genero.name,
+        details: genero.details ?? null,
+      },
     }
   }
 
@@ -637,6 +670,7 @@ export class SupabaseSimulado {
                     id: g.id,
                     name: g.name,
                     is_quick_access: g.is_quick_access,
+                    details: g.details ?? null,
                     genus_abbreviations: g.abreviaturas.map((a, i) => ({
                       id: `${g.id}-${i}`,
                       abbreviation: a,
@@ -734,6 +768,7 @@ export class SupabaseSimulado {
     const foto = this.fotoDe(especie.id)
     return {
       ...especie,
+      characteristics: especie.characteristics ?? null,
       // Embebida en el detalle del backoffice: uno a uno, objeto o null.
       species_photos: foto ?? null,
       genera: { name: genero?.name ?? '' },
@@ -1344,6 +1379,11 @@ export class SupabaseSimulado {
           : 'validated',
       source,
       source_ref: null,
+      characteristics:
+        typeof argumentos.new_characteristics === 'string' &&
+        argumentos.new_characteristics.trim() !== ''
+          ? argumentos.new_characteristics.trim().replace(/\s+/g, ' ')
+          : null,
       created_at: momento,
       updated_at: momento,
     }
@@ -1714,6 +1754,55 @@ export class SupabaseSimulado {
       }
       case 'create_catalog_species':
         return json(this.crearEspecie(argumentos, 'curated'))
+      case 'update_catalog_species': {
+        // Edición del formulario entero (#353: con las características). Como
+        // el disparador de la base, una importada con el nombre, el género o
+        // el tipo cambiados pasa a validada.
+        const especie = this.datos.especies.find(
+          (e) => e.id === argumentos.target_species_id,
+        )
+        if (!especie) return errorPostgrest(400, 'P0002', 'especie inexistente')
+        const nota = notaDeCatalogo(
+          argumentos.new_characteristics,
+          'characteristics_too_long',
+        )
+        if ('error' in nota) return nota.error
+        const nombre = String(argumentos.new_scientific_name)
+        const genero = String(argumentos.new_genus_id)
+        const tipo = argumentos.new_type === 'hybrid' ? 'hybrid' : 'species'
+        const cambian =
+          nombre !== especie.scientific_name ||
+          genero !== especie.genus_id ||
+          tipo !== especie.type
+        const estado = argumentos.new_status as Especie['status']
+        Object.assign(especie, {
+          scientific_name: nombre,
+          genus_id: genero,
+          type: tipo,
+          status: cambian && estado === 'imported' ? 'validated' : estado,
+          characteristics: nota.texto,
+          updated_at: this.ahora(),
+        })
+        return json(especie)
+      }
+      case 'update_catalog_genus': {
+        // Nombre, acceso rápido y detalle (#353) a la vez.
+        const genero = this.datos.generos.find(
+          (g) => g.id === argumentos.target_genus_id,
+        )
+        if (!genero) return errorPostgrest(400, 'P0002', 'género inexistente')
+        const nota = notaDeCatalogo(argumentos.new_details, 'details_too_long')
+        if ('error' in nota) return nota.error
+        genero.name = String(argumentos.new_name)
+        genero.is_quick_access = argumentos.new_is_quick_access === true
+        genero.details = nota.texto
+        return json({
+          id: genero.id,
+          name: genero.name,
+          is_quick_access: genero.is_quick_access,
+          details: genero.details,
+        })
+      }
       case 'set_catalog_species_status': {
         // Cambio de estado por lote: cuántas cambiaron (las que ya lo tenían
         // no cuentan).

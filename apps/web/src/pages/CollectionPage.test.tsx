@@ -442,6 +442,7 @@ describe('CollectionPage', () => {
             scientificName: 'Rhyncholaeliocattleya George King',
             type: 'hybrid',
             status: 'validated',
+            characteristics: null,
           },
           genus: RHYNCHOLAELIOCATTLEYA,
         }),

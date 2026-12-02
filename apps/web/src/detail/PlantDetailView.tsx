@@ -101,19 +101,62 @@ function missesOptionalData(plant: CollectionPlant): boolean {
 }
 
 /**
+ * Los textos del catálogo (#356): las características de la especie enlazada
+ * y, si se piden, el detalle del género, completos y uno bajo otro, con el
+ * término encima. Sin texto no hay fila; sin ninguno, nada.
+ */
+function CatalogTexts({
+  plant,
+  withGenus,
+}: {
+  plant: CollectionPlant
+  withGenus: boolean
+}) {
+  const characteristics = plant.species?.characteristics ?? null
+  const details = withGenus ? plant.genus.details : null
+  if (characteristics === null && details === null) return null
+  return (
+    <dl className="flex flex-col gap-space-2">
+      {characteristics !== null && (
+        <CatalogText label={DETAIL_TEXT.characteristics}>
+          {characteristics}
+        </CatalogText>
+      )}
+      {details !== null && (
+        <CatalogText label={DETAIL_TEXT.genusDetails}>{details}</CatalogText>
+      )}
+    </dl>
+  )
+}
+
+function CatalogText({ label, children }: { label: string; children: string }) {
+  return (
+    <div>
+      <dt className="text-sm text-neutral-700">{label}</dt>
+      <dd className="orki-panel__text wrap-anywhere">{children}</dd>
+    </div>
+  )
+}
+
+/**
  * «Datos de la planta» (#265): como la maqueta, género, tipo y fecha de
  * adquisición, y además el nombre ingresado si difiere y el origen, la
  * ubicación, el apodo y el color de la flor cuando tienen valor (los que
- * faltan no se listan: no son obligatorios). Debajo, el enlace a su especie
- * en el catálogo si está vinculada y, si falta algún dato opcional y se
- * puede editar, «Completar datos», discreto.
+ * faltan no se listan: no son obligatorios). Debajo, las características de
+ * la especie y el detalle del género si los hay (#356; la vista previa de la
+ * colección deja fuera el del género), el enlace a su especie en el catálogo
+ * si está vinculada y, si falta algún dato opcional y se puede editar,
+ * «Completar datos», discreto.
  */
 export function PlantData({
   plant,
   canEdit,
+  withGenusDetails = true,
 }: {
   plant: CollectionPlant
   canEdit: boolean
+  /** Si muestra el detalle del género (#356); la vista previa, no. */
+  withGenusDetails?: boolean
 }) {
   const links = [
     plant.species !== null && (
@@ -167,6 +210,7 @@ export function PlantData({
           </Row>
         )}
       </dl>
+      <CatalogTexts plant={plant} withGenus={withGenusDetails} />
       {links.length > 0 && (
         <div className="flex flex-wrap gap-x-space-5 gap-y-space-3">
           {links}

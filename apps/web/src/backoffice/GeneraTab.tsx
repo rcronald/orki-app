@@ -9,6 +9,7 @@ import {
   type NumberedPage,
 } from '../lib/catalogAdmin.ts'
 import { cleanGenusName } from '../lib/catalogWrites.ts'
+import { CatalogNoteField } from './CatalogNoteField.tsx'
 import { GenusPanel } from './GenusPanel.tsx'
 import { InlineForm } from './InlineForm.tsx'
 import {
@@ -20,7 +21,12 @@ import {
 } from './parts.tsx'
 import { WITH_SIDE_PANEL, type PlacedNotice } from './side-panel.ts'
 import type { CatalogAdminSource } from './source.ts'
-import { formatCount, genusCountText, pageText } from './texts.ts'
+import {
+  formatCount,
+  GENUS_DETAILS_HINT,
+  genusCountText,
+  pageText,
+} from './texts.ts'
 import {
   INITIAL_CATALOG_ADMIN_STATE,
   type CatalogAdminState,
@@ -62,6 +68,7 @@ export function GeneraTab({
   const baseId = useId()
   const [creating, setCreating] = useState(false)
   const [newQuickAccess, setNewQuickAccess] = useState(false)
+  const [newDetails, setNewDetails] = useState('')
   const addButtonRef = useRef<HTMLButtonElement>(null)
   // Género abierto en el panel de edición, y a qué botón vuelve el foco.
   const [openId, setOpenId] = useState<string | null>(null)
@@ -160,6 +167,7 @@ export function GeneraTab({
           aria-expanded={creating}
           onClick={() => {
             setNewQuickAccess(false)
+            setNewDetails('')
             setCreating(true)
           }}
         >
@@ -197,6 +205,7 @@ export function GeneraTab({
               const written = await source.createGenus({
                 name,
                 isQuickAccess: newQuickAccess,
+                details: newDetails,
               })
               setCreating(false)
               open(written.id)
@@ -205,32 +214,44 @@ export function GeneraTab({
                 written.id,
               )
             }}
-            extra={() => (
-              <div className="flex items-start gap-space-2">
-                <input
-                  id={`${baseId}-nuevo-rapido`}
-                  type="checkbox"
-                  className="mt-[2px] size-[24px] flex-none cursor-pointer accent-secondary"
-                  checked={newQuickAccess}
-                  onChange={(event) => setNewQuickAccess(event.target.checked)}
-                  aria-describedby={`${baseId}-nuevo-rapido-ayuda`}
+            extra={({ detailsError, detailsId }) => (
+              <>
+                <CatalogNoteField
+                  id={detailsId}
+                  label="Detalle"
+                  hint={GENUS_DETAILS_HINT}
+                  value={newDetails}
+                  onChange={setNewDetails}
+                  error={detailsError}
                 />
-                <div className="flex flex-col">
-                  <label
-                    htmlFor={`${baseId}-nuevo-rapido`}
-                    className="cursor-pointer text-md text-neutral-900"
-                  >
-                    Acceso rápido en el registro
-                  </label>
-                  <span
-                    id={`${baseId}-nuevo-rapido-ayuda`}
-                    className="orki-field__hint"
-                  >
-                    Saldrá como chip en el formulario de registro de todos los
-                    usuarios.
-                  </span>
+                <div className="flex items-start gap-space-2">
+                  <input
+                    id={`${baseId}-nuevo-rapido`}
+                    type="checkbox"
+                    className="mt-[2px] size-[24px] flex-none cursor-pointer accent-secondary"
+                    checked={newQuickAccess}
+                    onChange={(event) =>
+                      setNewQuickAccess(event.target.checked)
+                    }
+                    aria-describedby={`${baseId}-nuevo-rapido-ayuda`}
+                  />
+                  <div className="flex flex-col">
+                    <label
+                      htmlFor={`${baseId}-nuevo-rapido`}
+                      className="cursor-pointer text-md text-neutral-900"
+                    >
+                      Acceso rápido en el registro
+                    </label>
+                    <span
+                      id={`${baseId}-nuevo-rapido-ayuda`}
+                      className="orki-field__hint"
+                    >
+                      Saldrá como chip en el formulario de registro de todos los
+                      usuarios.
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
           />
         </div>

@@ -25,6 +25,8 @@ interface PlantCardProps {
 // cursiva, si está por validar), apodo y ubicación si los hay, e insignia solo
 // cuando el nombre pide atención: «Nombre por validar» o «No identificable».
 // Con más de una foto, el número sobre la esquina de la foto (#181).
+// Bajo el apodo, las características de la especie enlazada (#356), en dos
+// líneas, y las notas del ejemplar, en una si hay características.
 // Las validadas no llevan insignia: es lo normal. La miniatura se pide solo
 // cuando la tarjeta está cerca de la pantalla (usePlantThumbnail).
 //
@@ -57,6 +59,7 @@ export const PlantCard = memo(function PlantCard({
         nameStyle={plant.displayNameIsScientific ? 'scientific' : 'plain'}
         nickname={plant.nickname ?? undefined}
         location={plant.location ?? undefined}
+        characteristics={plant.species?.characteristics ?? undefined}
         notes={plant.notes ?? undefined}
         flowerColor={
           plant.flowerColor ? FLOWER_COLOR_LABEL[plant.flowerColor] : undefined

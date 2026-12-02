@@ -119,6 +119,7 @@ describe('extras de la colección para "¿Ya la tengo?"', () => {
           scientificName: `Especie ${index}`,
           type: 'species',
           status: 'validated',
+          characteristics: null,
         },
       }),
     )
@@ -181,6 +182,7 @@ describe('extras de la colección para "¿Ya la tengo?"', () => {
           scientificName: `Especie ${index}`,
           type: 'species',
           status: 'validated',
+          characteristics: null,
         },
       }),
     )

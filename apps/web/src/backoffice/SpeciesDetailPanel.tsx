@@ -197,13 +197,18 @@ function savedMessage(
   if (autoValidated) {
     return `Se guardaron los cambios de ${name}. Pasó a «Validada» porque era importada y cambiaron sus datos: la importación ya no la pisará.`
   }
-  if (
-    before.status !== written.status &&
+  const sameData =
     before.scientificName === written.scientificName &&
     before.genusId === written.genusId &&
     before.type === written.type
-  ) {
+  const sameCharacteristics = before.characteristics === written.characteristics
+  if (before.status !== written.status && sameData && sameCharacteristics) {
     return `${name} pasó a «${STATUS_LABEL[written.status]}».`
+  }
+  if (before.status === written.status && sameData && !sameCharacteristics) {
+    return written.characteristics === null
+      ? `Se quitaron las características de ${name}.`
+      : `Se guardaron las características de ${name}.`
   }
   return `Se guardaron los cambios de ${name}.`
 }
@@ -264,6 +269,12 @@ function DetailBody({
         <dt className={TERM}>Estado</dt>
         <dd className={VALUE}>
           <SpeciesStatusBadge status={species.status} />
+        </dd>
+        <dt className={TERM}>Características</dt>
+        <dd className={VALUE}>
+          {species.characteristics ?? (
+            <span className="text-neutral-700">Sin características</span>
+          )}
         </dd>
         <dt className={TERM}>Fuente</dt>
         <dd className={VALUE}>{SOURCE_LABEL[species.source]}</dd>
