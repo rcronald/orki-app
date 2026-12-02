@@ -108,7 +108,9 @@ export function CollectionCard({
       .join(' ') || undefined
   const Heading = `h${headingLevel}` as const
   const classes = [
-    'orki-card orki-card--outline group [&_.orki-card__link::after]:z-[2]',
+    // «a» y no «.orki-card__link»: en una variante arbitraria de Tailwind el
+    // guion bajo es un espacio, y el selector con «__» no llegaba a aplicarse.
+    'orki-card orki-card--outline group [&_a::after]:z-[2]',
     layout === 'list' && 'orki-card--row',
     actions &&
       'has-[[aria-expanded=true]]:z-[10] has-[[aria-expanded=true]]:overflow-visible!',
@@ -159,7 +161,7 @@ export function CollectionCard({
         }
       >
         <img
-          className="orki-card__photo motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-data-[photo-hover]:scale-[1.04]"
+          className="orki-card__photo motion-safe:[transition:scale_.2s_cubic-bezier(.4,0,.2,1)] motion-safe:group-data-[photo-hover]:scale-[1.04]"
           src={photo?.src ?? sinFoto}
           alt={photo?.alt ?? NO_PHOTO_ALT}
           loading="lazy"
@@ -217,7 +219,7 @@ export function CollectionCard({
             className={
               nameStyle === 'plain'
                 ? 'orki-card__name font-body not-italic'
-                : 'orki-card__name text-secondary-strong!'
+                : 'orki-card__name text-secondary-strong'
             }
           >
             {renderName ? renderName(name) : name}
@@ -237,7 +239,7 @@ export function CollectionCard({
           </p>
         )}
         {nickname != null && (
-          <p className="orki-card__common font-semibold!">{nickname}</p>
+          <p className="orki-card__common font-semibold">{nickname}</p>
         )}
         {notes && <p className="orki-card__meta line-clamp-2">{notes}</p>}
         {(flowerColor || acquisitionDate || location != null) && (
@@ -254,15 +256,15 @@ export function CollectionCard({
                 className={`mt-auto flex items-end gap-space-2${flowerColor ? ' pt-space-1' : ''}`}
               >
                 {location != null && (
-                  <p className="orki-card__place m-[0]! min-w-[0] text-xs!">
-                    <Icon name="map-pin" className="size-[14px]!" />
+                  <p className="orki-card__place m-[0] min-w-[0] text-xs">
+                    <Icon name="map-pin" className="size-[14px]" />
                     <span className="sr-only">Ubicación: </span>
                     {location}
                   </p>
                 )}
                 {acquisitionDate && (
                   <p
-                    className={`${DETAIL_CLASS} ml-auto min-w-[0] shrink-[1] text-right text-xs!`}
+                    className={`${DETAIL_CLASS} ml-auto min-w-[0] text-right text-xs`}
                   >
                     <Icon name="calendar" className="size-[14px] shrink-[0]" />
                     <span className="sr-only">Fecha de adquisición: </span>

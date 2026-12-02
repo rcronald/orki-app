@@ -38,6 +38,10 @@ export interface MenuButtonProps {
    */
   header?: ReactNode
   className?: string
+  /** Clases del botón, por encima de las del sistema. */
+  buttonClassName?: string
+  /** Clases del desplegable, por encima de las del sistema. */
+  popupClassName?: string
   /** Oculta la flecha cuando el botón ya tiene un icono de menú. */
   hideChevron?: boolean
 }
@@ -57,6 +61,8 @@ export function MenuButton({
   items,
   header,
   className,
+  buttonClassName,
+  popupClassName,
   hideChevron = false,
 }: MenuButtonProps) {
   const id = useId()
@@ -152,7 +158,9 @@ export function MenuButton({
         ref={buttonRef}
         id={buttonId}
         type="button"
-        className="orki-menu__button"
+        className={['orki-menu__button', buttonClassName]
+          .filter(Boolean)
+          .join(' ')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -162,7 +170,12 @@ export function MenuButton({
         {children}
         {!hideChevron && <Icon name="chevron-down" />}
       </button>
-      <div className="orki-menu__popup" hidden={!open}>
+      <div
+        className={['orki-menu__popup', popupClassName]
+          .filter(Boolean)
+          .join(' ')}
+        hidden={!open}
+      >
         {header != null && <div className="orki-menu__header">{header}</div>}
         <ul
           ref={menuRef}

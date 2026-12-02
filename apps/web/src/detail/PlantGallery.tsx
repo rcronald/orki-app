@@ -164,7 +164,7 @@ function MainPhoto({
       // alto: así se llega pronto a los datos y a la bitácora (#265).
       className={
         bloomOnly
-          ? 'orki-viewer__main aspect-auto! h-[min(48dvh,460px)] border border-neutral-200'
+          ? 'orki-viewer__main aspect-auto h-[min(48dvh,460px)] border border-neutral-200'
           : 'orki-viewer__main aspect-[3/2] publico-estrecho:max-h-[240px]'
       }
       aria-label={GALLERY_TEXT.open(alt)}

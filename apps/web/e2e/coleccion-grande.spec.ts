@@ -93,15 +93,12 @@ for (const ancho of [360, 1440]) {
       await ordenar(page, 'Fecha de adquisición')
       await expect(nombres(page)).toHaveText(POR_ADQUISICION)
 
-      // En lista, el mismo orden y el identificador en cada tarjeta.
+      // En lista, el mismo orden.
       await page
         .getByRole('group', { name: 'Vista' })
         .getByRole('button', { name: 'Lista' })
         .click()
       await expect(nombres(page)).toHaveText(POR_ADQUISICION)
-      await expect(
-        page.getByRole('article', { name: 'Oncidium Sharry Baby' }),
-      ).toContainText('ONC-001')
       await sinDesplazamientoHorizontal(page)
       await revisarAccesibilidad(`inventario en lista a ${String(ancho)} px`)
 

@@ -466,6 +466,9 @@ for (const ancho of [360, 1440]) {
 
       // El indicador no tapa el enlace: tocarlo abre el detalle (se pulsa en su
       // centro, porque no recibe el toque: lo recibe el enlace que hay debajo).
+      // La tarjeta puede quedar bajo el pliegue: un clic por coordenadas
+      // fuera de la ventana no llega a nada.
+      await maxima.scrollIntoViewIfNeeded()
       const centro = await maxima.locator('.orki-count').boundingBox()
       expect(centro).toBeTruthy()
       if (centro) {

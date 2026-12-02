@@ -72,7 +72,10 @@ for (const ancho of [1440, 360]) {
         menu.getByRole('menuitem', { name: 'Tu cuenta' }),
       ).toBeFocused()
       await sinDesplazamientoHorizontal(page)
-      const cajaMenu = await page.locator('.orki-menu__popup').boundingBox()
+      const cajaMenu = await page
+        .locator('.orki-menu__popup')
+        .filter({ has: menu })
+        .boundingBox()
       expect(cajaMenu?.x ?? -1).toBeGreaterThanOrEqual(0)
       expect((cajaMenu?.x ?? 0) + (cajaMenu?.width ?? 0)).toBeLessThanOrEqual(
         ancho,

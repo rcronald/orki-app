@@ -75,7 +75,9 @@ export const PlantCard = memo(function PlantCard({
         actions={
           <MenuButton
             hideChevron
-            className="z-[3] shrink-[0] [&_.orki-menu__popup]:min-w-[0] [&_.orki-menu__popup]:max-w-[min(200px,calc(50vw_-_var(--space-6)))] [&>.orki-menu__button]:grid [&>.orki-menu__button]:size-[44px] [&>.orki-menu__button]:min-h-[44px] [&>.orki-menu__button]:place-items-center [&>.orki-menu__button]:p-[0]"
+            className="z-[3] shrink-[0]"
+            buttonClassName="grid size-[44px] min-h-[44px] place-items-center p-[0]"
+            popupClassName="min-w-[0] max-w-[min(200px,calc(50vw_-_var(--space-6)))]"
             items={[
               {
                 kind: 'action',
