@@ -4,6 +4,7 @@ import {
   addSpeciesName,
   catalogWriteErrorFromDatabase,
   CatalogWriteError,
+  catalogNoteLength,
   cleanCatalogText,
   cleanGenusName,
   createCatalogGenus,
@@ -13,6 +14,7 @@ import {
   deleteGenusAbbreviation,
   deleteSpeciesName,
   MAX_BATCH_SPECIES,
+  MAX_CATALOG_NOTE_LENGTH,
   mergeCatalogSpecies,
   previewSpeciesMerge,
   retireSpeciesPhoto,
@@ -48,6 +50,7 @@ const SPECIES_ROW = {
   status: 'validated',
   source: 'curated',
   source_ref: null,
+  characteristics: null,
   created_at: '2026-11-21T10:00:00+00:00',
   updated_at: '2026-11-21T10:00:00+00:00',
 }
@@ -124,6 +127,124 @@ describe('cleanCatalogText', () => {
   })
 })
 
+describe('detalle del género y características de la especie (#353)', () => {
+  it('cuenta los caracteres como la base: limpio y por puntos de código', () => {
+    expect(MAX_CATALOG_NOTE_LENGTH).toBe(240)
+    expect(catalogNoteLength('  Flores\n\nblancas  ')).toBe(14)
+    expect(catalogNoteLength('🌸 rosa')).toBe(6)
+    expect(catalogNoteLength('   ')).toBe(0)
+  })
+
+  it('edición de una especie: envía las características limpias y las devuelve', async () => {
+    fetchMock.mockImplementation(() =>
+      jsonResponse({ ...SPECIES_ROW, characteristics: 'Flores azules.' }),
+    )
+    const written = await updateCatalogSpecies(SPECIES_ID, {
+      scientificName: 'Vanda tricolor',
+      genusId: GENUS_ID,
+      type: 'species',
+      status: 'validated',
+      characteristics: ' Flores\n  azules. ',
+    })
+    expect(lastRequest().body).toMatchObject({
+      new_characteristics: 'Flores azules.',
+    })
+    expect(written.characteristics).toBe('Flores azules.')
+  })
+
+  it('más de 240 caracteres ya limpios: no pide nada y lo dice en su campo', async () => {
+    const input = {
+      scientificName: 'Vanda tricolor',
+      genusId: GENUS_ID,
+      type: 'species',
+      status: 'validated',
+    } as const
+    // 240 caracteres con espacios sobrantes y saltos de línea: cabe.
+    fetchMock.mockImplementation(() => jsonResponse(SPECIES_ROW))
+    await createCatalogSpecies({
+      ...input,
+      characteristics: `  ${'a'.repeat(120)}\n\n${'b'.repeat(119)}  `,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    fetchMock.mockClear()
+
+    const species = await failure(
+      createCatalogSpecies({ ...input, characteristics: 'a'.repeat(241) }),
+    )
+    expect(species.problem).toBe('characteristics-too-long')
+    expect(species.field).toBe('characteristics')
+    expect(species.message).toBe(
+      'Las características pueden tener hasta 240 caracteres; ahora tienen 241.',
+    )
+    const genus = await failure(
+      updateCatalogGenus(GENUS_ID, {
+        name: 'Vanda',
+        isQuickAccess: false,
+        details: 'a'.repeat(300),
+      }),
+    )
+    expect(genus.problem).toBe('details-too-long')
+    expect(genus.field).toBe('details')
+    expect(genus.message).toBe(
+      'El detalle del género puede tener hasta 240 caracteres; ahora tiene 300.',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('traduce los rechazos de la base, con su motivo o su restricción', async () => {
+    fetchMock.mockReturnValueOnce(
+      rejection(400, '22023', 'characteristics_too_long', {
+        max: 240,
+        length: 250,
+      }),
+    )
+    const species = await failure(
+      createCatalogSpecies({
+        scientificName: 'Vanda tricolor',
+        genusId: GENUS_ID,
+        type: 'species',
+        status: 'validated',
+        characteristics: 'Flores azules.',
+      }),
+    )
+    expect(species.field).toBe('characteristics')
+    expect(species.details).toMatchObject({ max: 240, length: 250 })
+    expect(species.message).toBe(
+      'Las características pueden tener hasta 240 caracteres; ahora tienen 250.',
+    )
+
+    fetchMock.mockReturnValueOnce(
+      rejection(400, '22023', 'details_too_long', { max: 240, length: 1000 }),
+    )
+    const genus = await failure(
+      createCatalogGenus({
+        name: 'Vanda',
+        isQuickAccess: false,
+        details: 'Epífitas.',
+      }),
+    )
+    expect(genus.field).toBe('details')
+    expect(genus.message).toBe(
+      'El detalle del género puede tener hasta 240 caracteres; ahora tiene 1000.',
+    )
+
+    expect(
+      catalogWriteErrorFromDatabase({
+        code: '23514',
+        message:
+          'new row for relation "species" violates check constraint "species_characteristics_length"',
+      })?.message,
+    ).toBe('Las características pueden tener hasta 240 caracteres.')
+    expect(
+      catalogWriteErrorFromDatabase({
+        code: '23514',
+        message:
+          'new row for relation "genera" violates check constraint "genera_details_length"',
+      })?.problem,
+    ).toBe('details-too-long')
+  })
+})
+
 describe('especies', () => {
   it('alta: envía el nombre sin espacios sobrantes y convierte la fila', async () => {
     fetchMock.mockImplementation(() => jsonResponse(SPECIES_ROW))
@@ -132,6 +253,7 @@ describe('especies', () => {
       genusId: GENUS_ID,
       type: 'species',
       status: 'validated',
+      characteristics: '',
     })
     expect(lastRequest()).toEqual({
       path: 'rpc/create_catalog_species',
@@ -140,6 +262,7 @@ describe('especies', () => {
         new_genus_id: GENUS_ID,
         new_type: 'species',
         new_status: 'validated',
+        new_characteristics: '',
       },
     })
     expect(written).toEqual({
@@ -150,6 +273,7 @@ describe('especies', () => {
       status: 'validated',
       source: 'curated',
       sourceRef: null,
+      characteristics: null,
     })
   })
 
@@ -160,6 +284,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(noName.problem).toBe('name-required')
@@ -170,6 +295,7 @@ describe('especies', () => {
         genusId: null,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(noGenus.problem).toBe('genus-required')
@@ -184,6 +310,7 @@ describe('especies', () => {
       genusId: GENUS_ID,
       type: 'hybrid',
       status: 'observed',
+      characteristics: '',
     })
     expect(lastRequest()).toEqual({
       path: 'rpc/update_catalog_species',
@@ -193,6 +320,7 @@ describe('especies', () => {
         new_genus_id: GENUS_ID,
         new_type: 'hybrid',
         new_status: 'observed',
+        new_characteristics: '',
       },
     })
   })
@@ -210,6 +338,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(duplicate.problem).toBe('duplicate-name')
@@ -230,6 +359,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(similar.problem).toBe('similar-name')
@@ -246,6 +376,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(genus.field).toBe('genus')
@@ -256,6 +387,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'imported',
+        characteristics: '',
       }),
     )
     expect(status.field).toBe('status')
@@ -280,6 +412,7 @@ describe('especies', () => {
         genusId: GENUS_ID,
         type: 'species',
         status: 'validated',
+        characteristics: '',
       }),
     )
     expect(error.problem).toBe('duplicate-name')
@@ -369,6 +502,7 @@ describe('especies', () => {
       genusId: GENUS_ID,
       type: 'species',
       status: 'validated',
+      characteristics: '',
     } as const
     fetchMock.mockReturnValueOnce(
       jsonResponse(
@@ -532,6 +666,7 @@ describe('géneros y abreviaturas', () => {
     id: GENUS_ID,
     name: '× Mokara',
     is_quick_access: true,
+    details: null,
     photo_path: null,
     created_at: '2026-11-21T10:00:00+00:00',
     updated_at: '2026-11-21T10:00:00+00:00',
@@ -550,23 +685,34 @@ describe('géneros y abreviaturas', () => {
     const written = await createCatalogGenus({
       name: '×Mokara',
       isQuickAccess: true,
+      details: '',
     })
     expect(lastRequest()).toEqual({
       path: 'rpc/create_catalog_genus',
-      body: { new_name: '× Mokara', new_is_quick_access: true },
+      body: {
+        new_name: '× Mokara',
+        new_is_quick_access: true,
+        new_details: '',
+      },
     })
     expect(written).toEqual({
       id: GENUS_ID,
       name: '× Mokara',
       isQuickAccess: true,
+      details: null,
     })
-    await updateCatalogGenus(GENUS_ID, { name: 'Mokara', isQuickAccess: false })
+    await updateCatalogGenus(GENUS_ID, {
+      name: 'Mokara',
+      isQuickAccess: false,
+      details: '  Híbridos  de\nVanda   ',
+    })
     expect(lastRequest()).toEqual({
       path: 'rpc/update_catalog_genus',
       body: {
         target_genus_id: GENUS_ID,
         new_name: 'Mokara',
         new_is_quick_access: false,
+        new_details: 'Híbridos de Vanda',
       },
     })
     fetchMock.mockReturnValue(
@@ -588,6 +734,7 @@ describe('géneros y abreviaturas', () => {
       createCatalogGenus({
         name: '× Rhyncholaeliocattleya',
         isQuickAccess: false,
+        details: '',
       }),
     )
     expect(error.field).toBe('text')

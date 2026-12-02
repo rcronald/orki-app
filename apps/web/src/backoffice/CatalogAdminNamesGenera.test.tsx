@@ -110,18 +110,22 @@ const GENUS_ROWS = [
   },
 ]
 
+const PHAL_DETAILS = 'Epífitas sin pseudobulbos, de hojas anchas.'
+
 function genusDetail(id: string) {
   return id === PHAL
     ? {
         id: PHAL,
         name: 'Phalaenopsis',
         is_quick_access: true,
+        details: PHAL_DETAILS,
         genus_abbreviations: [{ id: 'a1', abbreviation: 'Phal.' }],
       }
     : {
         id: MOKARA,
         name: '× Mokara',
         is_quick_access: false,
+        details: null,
         genus_abbreviations: [{ id: 'a2', abbreviation: 'Mkra.' }],
       }
 }
@@ -498,6 +502,7 @@ describe('Backoffice: géneros y abreviaturas', () => {
         id: MOKARA,
         name: '× Mokara',
         is_quick_access: true,
+        details: 'Híbrido de Vanda.',
         photo_path: null,
       })
     const user = userEvent.setup()
@@ -516,6 +521,13 @@ describe('Backoffice: géneros y abreviaturas', () => {
         name: 'Acceso rápido en el registro',
       }),
     )
+    const details = within(form).getByRole('textbox', { name: 'Detalle' })
+    expect(details).toHaveAccessibleDescription(
+      /^Opcional\. Las características del género .* 0 de 240 caracteres$/,
+    )
+    // Cuenta lo que se guardará: sin espacios sobrantes.
+    await user.type(details, 'Híbrido de  Vanda.')
+    expect(details).toHaveAccessibleDescription(/17 de 240 caracteres$/)
     await expectNoAxeViolations()
     const listReads = requestsTo('rpc/list_catalog_genera').length
     await user.click(
@@ -527,6 +539,7 @@ describe('Backoffice: géneros y abreviaturas', () => {
     expect(requestsTo('rpc/create_catalog_genus')[0]?.body).toEqual({
       new_name: '× Mokara',
       new_is_quick_access: true,
+      new_details: 'Híbrido de Vanda.',
     })
     const panel = await screen.findByRole('region', { name: 'Género × Mokara' })
     await waitFor(() =>
@@ -545,6 +558,7 @@ describe('Backoffice: géneros y abreviaturas', () => {
         id: PHAL,
         name: 'Phalaenopsis',
         is_quick_access: false,
+        details: PHAL_DETAILS,
         photo_path: null,
       })
     const user = userEvent.setup()
@@ -585,6 +599,101 @@ describe('Backoffice: géneros y abreviaturas', () => {
       target_genus_id: PHAL,
       new_name: 'Phalaenopsis',
       new_is_quick_access: false,
+      new_details: PHAL_DETAILS,
+    })
+  })
+
+  it('detalle: lo escribe, avisa si se pasa de 240 sin enviar nada y lo borra', async () => {
+    let sent = 0
+    handlers['rpc/update_catalog_genus'] = ({ body }) => {
+      sent += 1
+      return sent === 1
+        ? rejection(400, '22023', 'details_too_long', {
+            max: 240,
+            length: 241,
+          })
+        : jsonResponse({
+            id: MOKARA,
+            name: '× Mokara',
+            is_quick_access: false,
+            details: body.new_details === '' ? null : body.new_details,
+            photo_path: null,
+          })
+    }
+    const user = userEvent.setup()
+    const panel = await openGenusPanel(user, '× Mokara')
+    const details = await within(panel).findByRole('textbox', {
+      name: 'Detalle',
+    })
+    expect(details).toHaveValue('')
+    const save = within(panel).getByRole('button', {
+      name: 'Guardar el género',
+    })
+    expect(save).toHaveAttribute('aria-disabled', 'true')
+
+    // Más de 240 caracteres: lo dice junto al campo, con el foco, y no envía.
+    await user.click(details)
+    await user.paste('a'.repeat(241))
+    expect(details).toHaveAccessibleDescription(/241 de 240 caracteres$/)
+    await user.click(save)
+    expect(details).toHaveAttribute('aria-invalid', 'true')
+    expect(details).toHaveAccessibleDescription(
+      /^El detalle del género puede tener hasta 240 caracteres; ahora tiene 241\./,
+    )
+    expect(details).toHaveFocus()
+    expect(requestsTo('rpc/update_catalog_genus')).toHaveLength(0)
+    await expectNoAxeViolations()
+
+    // Si la base lo rechaza (otro conteo), también va junto al campo.
+    await user.clear(details)
+    await user.type(details, 'Híbridos de Vanda y Arachnis.')
+    await user.click(save)
+    await waitFor(() =>
+      expect(details).toHaveAccessibleDescription(
+        /^El detalle del género puede tener hasta 240 caracteres; ahora tiene 241\./,
+      ),
+    )
+    expect(details).toHaveFocus()
+
+    await user.click(save)
+    expect(
+      await findAnnouncement('Se guardó el detalle de «× Mokara».'),
+    ).toBeInTheDocument()
+    expect(requestsTo('rpc/update_catalog_genus')[1]?.body).toEqual({
+      target_genus_id: MOKARA,
+      new_name: '× Mokara',
+      new_is_quick_access: false,
+      new_details: 'Híbridos de Vanda y Arachnis.',
+    })
+  })
+
+  it('detalle: borrarlo envía el texto vacío y lo anuncia', async () => {
+    handlers['rpc/update_catalog_genus'] = () =>
+      jsonResponse({
+        id: PHAL,
+        name: 'Phalaenopsis',
+        is_quick_access: true,
+        details: null,
+        photo_path: null,
+      })
+    const user = userEvent.setup()
+    const panel = await openGenusPanel(user, 'Phalaenopsis')
+    const details = await within(panel).findByRole('textbox', {
+      name: 'Detalle',
+    })
+    expect(details).toHaveValue(PHAL_DETAILS)
+    await user.clear(details)
+    await user.click(
+      within(panel).getByRole('button', { name: 'Guardar el género' }),
+    )
+    expect(
+      await findAnnouncement('Se quitó el detalle de «Phalaenopsis».'),
+    ).toBeInTheDocument()
+    expect(requestsTo('rpc/update_catalog_genus')[0]?.body).toEqual({
+      target_genus_id: PHAL,
+      new_name: 'Phalaenopsis',
+      new_is_quick_access: true,
+      new_details: '',
     })
   })
 

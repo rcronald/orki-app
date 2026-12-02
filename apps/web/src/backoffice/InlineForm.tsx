@@ -34,8 +34,16 @@ export interface InlineFormProps {
   /** Texto del error si el campo queda vacío. */
   requiredMessage: string
   submitLabel?: string
-  /** Campos adicionales, entre el texto y los botones. */
-  extra?: (field: { languageError?: string; languageId: string }) => ReactNode
+  /**
+   * Campos adicionales, entre el texto y los botones: el idioma de un nombre
+   * común o el detalle de un género, con su id y su error.
+   */
+  extra?: (field: {
+    languageError?: string
+    languageId: string
+    detailsError?: string
+    detailsId: string
+  }) => ReactNode
   /** Guarda; si falla, lanza (normalmente un CatalogWriteError). */
   onSubmit: (text: string) => Promise<void>
   onCancel: () => void
@@ -60,6 +68,7 @@ export function InlineForm({
   const [text, setText] = useState(initialValue)
   const [textError, setTextError] = useState<string | null>(null)
   const [languageError, setLanguageError] = useState<string | null>(null)
+  const [detailsError, setDetailsError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -70,10 +79,14 @@ export function InlineForm({
   const show = (error: CatalogWriteError) => {
     setTextError(null)
     setLanguageError(null)
+    setDetailsError(null)
     setFormError(null)
     if (error.field === 'language') {
       setLanguageError(error.message)
       document.getElementById(`${id}-idioma`)?.focus()
+    } else if (error.field === 'details') {
+      setDetailsError(error.message)
+      document.getElementById(`${id}-detalle`)?.focus()
     } else if (error.field !== null) {
       setTextError(error.message)
       inputRef.current?.focus()
@@ -128,6 +141,8 @@ export function InlineForm({
       {extra?.({
         languageError: languageError ?? undefined,
         languageId: `${id}-idioma`,
+        detailsError: detailsError ?? undefined,
+        detailsId: `${id}-detalle`,
       })}
       {formError && (
         <p

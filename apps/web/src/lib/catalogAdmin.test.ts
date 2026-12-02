@@ -6,6 +6,7 @@ import {
   countSpeciesPlants,
   getCatalogSummary,
   getGenus,
+  getGenusDetail,
   getSpeciesDetail,
   listCatalogGenera,
   listCatalogSpecies,
@@ -273,6 +274,7 @@ describe('géneros, resumen, detalle y plantas', () => {
         status: 'imported',
         source: 'col',
         source_ref: '4FR2J',
+        characteristics: 'Flores blancas, grandes y planas.',
         created_at: '2026-11-20T14:37:00+00:00',
         updated_at: '2026-11-21T08:15:00+00:00',
         genera: { name: 'Phalaenopsis' },
@@ -297,11 +299,50 @@ describe('géneros, resumen, detalle y plantas', () => {
     expect(url.pathname).toBe('/rest/v1/species')
     expect(url.searchParams.get('id')).toBe(`eq.${SPECIES_ID}`)
     expect(url.searchParams.get('select')).toContain('species_names(')
+    expect(url.searchParams.get('select')).toContain('characteristics')
     expect(detail?.genusName).toBe('Phalaenopsis')
+    expect(detail?.characteristics).toBe('Flores blancas, grandes y planas.')
     expect(detail?.names.map((name) => name.name)).toEqual([
       'Epidendrum amabile',
       'orquídea mariposa',
     ])
+  })
+
+  it('getGenusDetail lee el detalle del género, sus abreviaturas y cuántas especies tiene', async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      if (url.pathname === '/rest/v1/species') {
+        return Promise.resolve(
+          new Response(null, {
+            status: 200,
+            headers: { 'Content-Range': '*/3' },
+          }),
+        )
+      }
+      return jsonResponse({
+        id: GENUS_ID,
+        name: 'Vanda',
+        is_quick_access: true,
+        details: 'Epífitas de raíces aéreas gruesas.',
+        genus_abbreviations: [{ id: 'a1', abbreviation: 'V.' }],
+      })
+    })
+    const detail = await getGenusDetail(GENUS_ID)
+    const genusUrl = fetchMock.mock.calls
+      .map(
+        ([input]) =>
+          new URL(input instanceof Request ? input.url : String(input)),
+      )
+      .find((url) => url.pathname === '/rest/v1/genera')
+    expect(genusUrl?.searchParams.get('select')).toContain('details')
+    expect(detail).toEqual({
+      id: GENUS_ID,
+      name: 'Vanda',
+      isQuickAccess: true,
+      details: 'Epífitas de raíces aéreas gruesas.',
+      abbreviations: [{ id: 'a1', abbreviation: 'V.' }],
+      speciesCount: 3,
+    })
   })
 
   it('getSpeciesDetail devuelve null si no existe', async () => {

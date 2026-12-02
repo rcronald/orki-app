@@ -19,6 +19,7 @@ const SPECIES: CatalogSpeciesDetail = {
   status: 'validated',
   source: 'col',
   sourceRef: 'C4XM',
+  characteristics: null,
   createdAt: '2026-11-20T14:37:00Z',
   updatedAt: '2026-11-21T08:15:00Z',
   names: [],
