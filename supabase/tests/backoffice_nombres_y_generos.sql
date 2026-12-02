@@ -85,7 +85,7 @@ select pruebas.iguales(
        and p.prosecdef
        and 'search_path=""' = any (p.proconfig)
        and pruebas.llama_primero_al_guardian('plpgsql', p.prosrc)),
-  9::bigint
+  11::bigint
 );
 
 -- prueba: nombres: añadir un sinónimo y un nombre común, sin espacios sobrantes, y la búsqueda los encuentra al momento

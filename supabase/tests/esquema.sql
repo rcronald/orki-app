@@ -81,6 +81,7 @@ select pruebas.iguales(
     || 'check_species_name_free definer=false search_path=""; '
     || 'check_species_photo_not_rejected definer=false search_path=""; '
     || 'clean_abbreviation definer=false search_path=""; '
+    || 'clean_catalog_note definer=false search_path=""; '
     || 'clean_catalog_text definer=false search_path=""; '
     || 'clean_genus_name definer=false search_path=""; '
     || 'clean_name_language definer=false search_path=""; '

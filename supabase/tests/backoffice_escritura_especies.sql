@@ -76,6 +76,8 @@ select pruebas.iguales(
      from (values
        ('public.create_catalog_species(text, uuid, public.species_type, public.species_status)'),
        ('public.update_catalog_species(uuid, text, uuid, public.species_type, public.species_status)'),
+       ('public.create_catalog_species(text, uuid, public.species_type, public.species_status, text)'),
+       ('public.update_catalog_species(uuid, text, uuid, public.species_type, public.species_status, text)'),
        ('public.set_catalog_species_status(uuid[], public.species_status)'),
        ('public.delete_catalog_species(uuid)')
      ) f (firma)
@@ -85,14 +87,16 @@ select pruebas.iguales(
 );
 select pruebas.iguales(
   'security definer y search_path',
-  (select string_agg(p.proname || ' definer=' || p.prosecdef || ' ' || array_to_string(p.proconfig, ','), '; ' order by p.proname)
+  (select string_agg(p.proname || '/' || p.pronargs || ' definer=' || p.prosecdef || ' ' || array_to_string(p.proconfig, ','), '; ' order by p.proname, p.pronargs)
      from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and p.proname in ('create_catalog_species', 'update_catalog_species', 'set_catalog_species_status', 'delete_catalog_species')),
-  'create_catalog_species definer=true search_path=""; '
-  'delete_catalog_species definer=true search_path=""; '
-  'set_catalog_species_status definer=true search_path=""; '
-  'update_catalog_species definer=true search_path=""'
+  'create_catalog_species/4 definer=true search_path=""; '
+  'create_catalog_species/5 definer=true search_path=""; '
+  'delete_catalog_species/1 definer=true search_path=""; '
+  'set_catalog_species_status/2 definer=true search_path=""; '
+  'update_catalog_species/5 definer=true search_path=""; '
+  'update_catalog_species/6 definer=true search_path=""'
 );
 select pruebas.iguales(
   'funciones que no llaman primero al guardián',

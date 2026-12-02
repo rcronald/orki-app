@@ -339,6 +339,38 @@ def test_imported_species_edited_without_status_change_is_overwritten(
     assert updated['detalle'] == 'tipo: species → hybrid'
 
 
+def test_curated_texts_survive_reload(
+    db: Target, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """El detalle del género y las características de la especie (#354) los escribe a mano un
+    administrador: la carga no los escribe ni los borra, ni en un género que renombra ni en una
+    especie que actualiza."""
+    execute(
+        db,
+        "update public.genera set details = 'Nothogénero de prueba' where name = 'Brassocattleya'",
+    )
+    assert load(db, tmp_path, monkeypatch, name='1.csv')[0] == 0
+    assert rows(db, 'select count(*) from public.species where characteristics is not null') == [
+        (0,)
+    ]
+    execute(
+        db,
+        "update public.species set type = 'species', characteristics = 'Texto curado' "
+        "where scientific_name = '× Orchiserapias dhiorii'",
+    )
+    code, report = load(db, tmp_path, monkeypatch, name='2.csv')
+    assert code == 0
+    assert len(select(report, entidad='especie', resultado='actualizado')) == 1
+    assert rows(
+        db,
+        'select type::text, characteristics from public.species '
+        "where scientific_name = '× Orchiserapias dhiorii'",
+    ) == [('hybrid', 'Texto curado')]
+    assert rows(db, "select details from public.genera where name = '× Brassocattleya'") == [
+        ('Nothogénero de prueba',)
+    ]
+
+
 def test_name_from_curated_list_is_a_conflict(
     db: Target, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -228,7 +228,7 @@ select pruebas.iguales(
   (select a.old_values - 'updated_at' - 'created_at' from public.catalog_audit_log a where a.table_name = 'species'),
   jsonb_build_object('id', :'id_purpurata', 'scientific_name', 'Cattleya purpurata',
                      'genus_id', pruebas.genero('Cattleya'), 'type', 'species', 'status', 'imported',
-                     'source', 'col', 'source_ref', '3Z4W2')
+                     'source', 'col', 'source_ref', '3Z4W2', 'characteristics', null)
 );
 select pruebas.iguales(
   'ids de acción distintos',
@@ -268,7 +268,7 @@ select pruebas.iguales(
     'insert species_names - {"name": "vanda azul", "type": "common", "language": "es"}',
     'update species_names {"language": "es"} {"language": "pt-BR"}',
     'delete species_names {"name": "vanda azul", "type": "common", "language": "pt-BR"} -',
-    'insert genera - {"name": "× Ficticiara", "photo_path": null, "is_quick_access": false}',
+    'insert genera - {"name": "× Ficticiara", "details": null, "photo_path": null, "is_quick_access": false}',
     'update genera {"is_quick_access": false} {"is_quick_access": true}',
     'insert genus_abbreviations - {"abbreviation": "Fic."}',
     'update genus_abbreviations {"abbreviation": "Fic."} {"abbreviation": "Ficc."}',
