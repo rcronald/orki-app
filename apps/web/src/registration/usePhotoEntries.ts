@@ -151,9 +151,13 @@ export function usePhotoEntries(
   })
   // Las fotos se preparan de una en una, en el orden en que se eligieron.
   const queue = useRef<Promise<void>>(Promise.resolve())
-  const controller = useRef(new AbortController())
+  // El controlador se crea en el efecto y no al montar: en desarrollo,
+  // StrictMode desmonta y vuelve a montar el efecto, y uno creado una sola vez
+  // quedaba abortado para siempre (las fotos no pasaban de «Preparando…»).
+  const controller = useRef<AbortController | null>(null)
   useEffect(() => {
-    const current = controller.current
+    const current = new AbortController()
+    controller.current = current
     return () => current.abort()
   }, [])
 
@@ -172,7 +176,7 @@ export function usePhotoEntries(
   const prepare = useCallback(
     async (key: string, file: File) => {
       if (!ref.current.some((entry) => entry.key === key)) return
-      const { signal } = controller.current
+      const signal = controller.current?.signal
       let message: string
       try {
         const { processPhoto, PhotoProcessingError } =
@@ -196,7 +200,7 @@ export function usePhotoEntries(
           eventsRef.current.onPrepared?.(ref.current.length)
           return
         } catch (error) {
-          if (signal.aborted) return
+          if (signal?.aborted) return
           message =
             error instanceof PhotoProcessingError
               ? error.message
