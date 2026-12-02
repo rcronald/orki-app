@@ -30,6 +30,9 @@ export const DETAIL_TEXT = {
   location: 'Ubicación',
   nickname: 'Apodo',
   flowerColor: 'Color de la flor',
+  /** Textos del catálogo (#356): de la especie enlazada y de su género. */
+  characteristics: 'Características de la especie',
+  genusDetails: 'Sobre el género',
   missing: 'Sin indicar',
   /** Acceso discreto a la edición si faltan datos opcionales (#265). */
   complete: 'Completar datos',

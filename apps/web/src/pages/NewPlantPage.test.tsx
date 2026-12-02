@@ -1978,6 +1978,7 @@ function amabilisPlant(overrides: Partial<CollectionPlant> = {}) {
       scientificName: AMABILIS.scientific_name,
       type: 'species',
       status: 'validated',
+      characteristics: null,
     },
     ...overrides,
   })
@@ -3286,7 +3287,12 @@ describe('NewPlantPage: sin conexión, con la sesión identificada en el disposi
     )
     clearQuickAccessGeneraCache()
     await renderPage(
-      [plant({ genus: GENERA.masdevallia, species: null })],
+      [
+        plant({
+          genus: { ...GENERA.masdevallia, details: null },
+          species: null,
+        }),
+      ],
       '/coleccion/nueva',
       { form: false },
     )

@@ -13,7 +13,7 @@ const AMABILIS = plant({ id: 'amabilis' })
 const POR_VALIDAR = plant({
   id: 'por-validar',
   species: null,
-  genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya' },
+  genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya', details: null },
 })
 
 describe('estado de los extras (#274)', () => {

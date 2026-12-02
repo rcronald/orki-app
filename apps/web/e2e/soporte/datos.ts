@@ -16,6 +16,8 @@ export interface Genero {
   name: string
   is_quick_access: boolean
   abreviaturas: string[]
+  /** Detalle del género (#353), hasta 240 caracteres; sin el campo, null. */
+  details?: string | null
 }
 
 export interface Especie {
@@ -28,6 +30,11 @@ export interface Especie {
   source_ref: string | null
   created_at: string
   updated_at: string
+  /**
+   * Características de la especie (#353), hasta 240 caracteres; sin el
+   * campo, null.
+   */
+  characteristics?: string | null
 }
 
 export interface NombreDeEspecie {

@@ -587,6 +587,7 @@ describe('ficha de la especie', () => {
           scientificName: 'Phalaenopsis amabilis',
           type: 'species',
           status: 'imported',
+          characteristics: null,
         },
       })
       await resolveCollection([
@@ -656,6 +657,7 @@ describe('ficha de la especie', () => {
             scientificName: 'Phalaenopsis amabilis',
             type: 'species',
             status: 'imported',
+            characteristics: null,
           },
         })
 

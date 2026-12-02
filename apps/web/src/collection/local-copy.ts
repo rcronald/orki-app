@@ -1,5 +1,11 @@
 import type { ExtrasCoverage } from './extras-state.ts'
-import { photoCountOf, type CollectionPlant } from './model.ts'
+import {
+  photoCountOf,
+  textOf,
+  type CollectionGenus,
+  type CollectionPlant,
+  type CollectionSpecies,
+} from './model.ts'
 import type { OwnershipExtras, SpeciesExtraName } from './ownership.ts'
 
 // Copia local de la colección en el dispositivo (#18, #118), en IndexedDB.
@@ -25,6 +31,10 @@ import type { OwnershipExtras, SpeciesExtraName } from './ownership.ts'
 //   cobertura de los extras (#274, extras-state.ts): de qué especies y
 //   géneros se leyeron. Una copia anterior no la trae y queda desconocida
 //   (null): sus extras no se dan por completos hasta la siguiente lectura.
+//   Y con las características de la especie y el detalle del género (#356),
+//   que viajan dentro de la especie y el género de cada planta: una copia
+//   anterior no los trae y quedan en null (sin texto) hasta la siguiente
+//   lectura, sin descartar la copia.
 // - La foto principal (#186): desde que se lee de plant_photos y no de las
 //   columnas de foto de plants, la planta en memoria sigue teniendo los
 //   mismos campos (photoPath, thumbnailPath y photoInBloom, los de la
@@ -142,18 +152,42 @@ function coverageFrom(stored: Partial<StoredCopy>): ExtrasCoverage | null {
 
 /**
  * La planta guardada, con los campos añadidos sin cambiar el formato aunque
- * la copia sea anterior: photoCount (#184), code y notes (#265).
+ * la copia sea anterior: photoCount (#184), code y notes (#265), y las
+ * características de la especie y el detalle del género (#356).
  */
 function withNewFields(plant: CollectionPlant): CollectionPlant {
   const stored = plant as Partial<CollectionPlant>
   const photoCount = photoCountOf(stored.photoCount, plant.photoPath ?? null)
   const code = typeof stored.code === 'string' ? stored.code : null
   const notes = typeof stored.notes === 'string' ? stored.notes : null
+  const species = speciesWithNewFields(plant.species)
+  const genus = genusWithNewFields(plant.genus)
   return stored.photoCount === photoCount &&
     stored.code === code &&
-    stored.notes === notes
+    stored.notes === notes &&
+    species === plant.species &&
+    genus === plant.genus
     ? plant
-    : { ...plant, photoCount, code, notes }
+    : { ...plant, photoCount, code, notes, species, genus }
+}
+
+/** La especie guardada, con characteristics (#356) aunque la copia sea anterior. */
+function speciesWithNewFields(
+  species: CollectionSpecies | null,
+): CollectionSpecies | null {
+  if (species === null) return null
+  const characteristics = textOf(
+    (species as Partial<CollectionSpecies>).characteristics,
+  )
+  return species.characteristics === characteristics
+    ? species
+    : { ...species, characteristics }
+}
+
+/** El género guardado, con details (#356) aunque la copia sea anterior. */
+function genusWithNewFields(genus: CollectionGenus): CollectionGenus {
+  const details = textOf((genus as Partial<CollectionGenus>).details)
+  return genus.details === details ? genus : { ...genus, details }
 }
 
 // IndexedDB -------------------------------------------------------------------

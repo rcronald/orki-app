@@ -153,6 +153,60 @@ describe('PlantDetailPage', () => {
     await expectNoAxeViolations()
   })
 
+  it('muestra completas las características de la especie y el detalle del género (#356)', async () => {
+    const characteristics =
+      'Epífita de hojas anchas y carnosas; varas largas de flores blancas, planas y duraderas. Pide sombra clara, calor y humedad todo el año, y riego en cuanto se seque el sustrato.'
+    const details = 'Epífitas de hojas anchas, sin pseudobulbos.'
+    const withTexts = {
+      ...AMABILIS,
+      species: AMABILIS.species && {
+        ...AMABILIS.species,
+        characteristics,
+      },
+      genus: { ...AMABILIS.genus, details },
+    }
+    await renderPlantRoutes({
+      entries: [`/coleccion/${AMABILIS.id}`],
+      plants: [withTexts],
+    })
+    const data = screen.getByRole('region', { name: DETAIL_TEXT.dataLabel })
+    expect(within(data).getByText(DETAIL_TEXT.characteristics)).toBeVisible()
+    expect(datum(DETAIL_TEXT.characteristics)).toHaveTextContent(
+      characteristics,
+    )
+    expect(datum(DETAIL_TEXT.genusDetails)).toHaveTextContent(details)
+    // Sin recortar: el texto entero, sin clases de recorte.
+    expect(datum(DETAIL_TEXT.characteristics)).not.toHaveClass('line-clamp-2')
+    await expectNoAxeViolations()
+  })
+
+  it('sin textos del catálogo ni especie enlazada, ni etiqueta ni hueco', async () => {
+    await renderPlantRoutes({
+      entries: [`/coleccion/${PENDING.id}`],
+      plants: [
+        {
+          ...PENDING,
+          genus: { ...PENDING.genus, details: null },
+        },
+        AMABILIS,
+      ],
+    })
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText(DETAIL_TEXT.characteristics)).toBeNull()
+    expect(screen.queryByText(DETAIL_TEXT.genusDetails)).toBeNull()
+  })
+
+  it('sin especie enlazada, el detalle del género sí se ve', async () => {
+    const details = 'Epífitas de flores vistosas y pseudobulbos marcados.'
+    await renderPlantRoutes({
+      entries: [`/coleccion/${PENDING.id}`],
+      plants: [{ ...PENDING, genus: { ...PENDING.genus, details } }],
+    })
+    await screen.findByRole('heading', { level: 1 })
+    expect(datum(DETAIL_TEXT.genusDetails)).toHaveTextContent(details)
+    expect(screen.queryByText(DETAIL_TEXT.characteristics)).toBeNull()
+  })
+
   it('el orden de los encabezados sigue el de la ficha (#265)', async () => {
     await renderPlantRoutes({
       entries: [`/coleccion/${AMABILIS.id}`],

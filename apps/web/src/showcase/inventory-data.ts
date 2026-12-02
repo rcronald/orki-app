@@ -5,11 +5,19 @@ import type { CollectionGenus, CollectionPlant } from '../collection/model.ts'
 // grex con y sin género híbrido, un híbrido natural), plantas por validar, dos
 // dadas de baja (que no se cuentan) y apodos y orígenes verosímiles.
 
-const genus = (id: string, name: string): CollectionGenus => ({ id, name })
+const genus = (
+  id: string,
+  name: string,
+  details: string | null = null,
+): CollectionGenus => ({ id, name, details })
 
 const PHALAENOPSIS = genus('muestra-phal', 'Phalaenopsis')
 const CATTLEYA = genus('muestra-catt', 'Cattleya')
-const MASDEVALLIA = genus('muestra-masd', 'Masdevallia')
+const MASDEVALLIA = genus(
+  'muestra-masd',
+  'Masdevallia',
+  'Andinas de bosque nuboso: piden frescor, humedad alta y riego constante; los sépalos se alargan en colas.',
+)
 const ONCIDIUM = genus('muestra-onc', 'Oncidium')
 const RLC = genus('muestra-rlc', '× Rhyncholaeliocattleya')
 const DENDROBIUM = genus('muestra-den', 'Dendrobium')
@@ -27,8 +35,12 @@ function codePrefix(genus: string): string {
 
 function samplePlant(
   data: Pick<CollectionPlant, 'displayName' | 'genus' | 'createdAt'> &
-    Partial<CollectionPlant>,
+    Partial<CollectionPlant> & {
+      /** Características de la especie (#356), si las tiene. */
+      characteristics?: string
+    },
 ): CollectionPlant {
+  const { characteristics = null, ...rest } = data
   const id = `muestra-${String(nextId++).padStart(4, '0')}`
   const scientific = data.displayNameIsScientific ?? true
   return {
@@ -41,6 +53,7 @@ function samplePlant(
           scientificName: data.displayName,
           type: data.type === 'hybrid' ? 'hybrid' : 'species',
           status: 'validated',
+          characteristics,
         }
       : null,
     type: 'species',
@@ -59,7 +72,7 @@ function samplePlant(
     // Como el de la base (#264): tres letras del género y un correlativo.
     code: `${codePrefix(data.genus.name)}-${String(nextId).padStart(3, '0')}`,
     notes: null,
-    ...data,
+    ...rest,
   }
 }
 
@@ -70,6 +83,9 @@ export const SAMPLE_COLLECTION: readonly CollectionPlant[] = [
     nickname: 'La blanca de la sala',
     flowerColor: 'white',
     origin: 'Vivero Moyobamba',
+    characteristics:
+      'Epífita de hojas anchas y carnosas; varas largas de flores blancas, planas y duraderas. Pide sombra clara, calor y humedad.',
+    notes: 'Riego los domingos; abonar cada quince días en floración.',
     createdAt: '2026-11-19T15:00:00+00:00',
   }),
   samplePlant({
@@ -112,6 +128,8 @@ export const SAMPLE_COLLECTION: readonly CollectionPlant[] = [
     genus: MASDEVALLIA,
     flowerColor: 'orange',
     nickname: 'Wakanki',
+    characteristics:
+      'Terrestre o litófita de los Andes del sur del Perú, de 2000 a 4000 m; flor naranja brillante con pelillos violáceos.',
     createdAt: '2026-07-03T15:00:00+00:00',
   }),
   samplePlant({

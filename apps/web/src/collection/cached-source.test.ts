@@ -312,7 +312,7 @@ describe('fuente con copia local', () => {
     const RLC = plant({
       id: 'rlc',
       species: null,
-      genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya' },
+      genus: { id: 'genus-rlc', name: 'Rhyncholaeliocattleya', details: null },
     })
 
     it('primera visita: al entregar las plantas, los extras ya constan como pendientes', async () => {

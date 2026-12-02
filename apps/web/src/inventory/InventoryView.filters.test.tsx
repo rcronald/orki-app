@@ -234,7 +234,7 @@ describe('InventoryView: filtros', () => {
   it('a igualdad de plantas, los géneros van en orden alfabético sin el «×»', () => {
     const zygo = specimen({
       displayName: 'Zygopetalum mackayi',
-      genus: { id: 'genus-zygo', name: 'Zygopetalum' },
+      genus: { id: 'genus-zygo', name: 'Zygopetalum', details: null },
     })
     renderInventory([zygo, memoria, maxima])
     expect(

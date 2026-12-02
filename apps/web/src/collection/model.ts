@@ -52,9 +52,13 @@ import type {
  * code y notes (#264, #265): el identificador que pone la base al dar de alta
  * la planta («CAT-012», no cambia) y sus notas libres (hasta 2000 caracteres,
  * null si no tiene). Van al final para que el cambio se lea solo.
+ *
+ * characteristics y details (#356): las características de la especie y el
+ * detalle del género, textos del catálogo de hasta 240 caracteres que escribe
+ * el administrador (#353); null si no hay.
  */
 export const COLLECTION_PLANT_SELECT =
-  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status), genus:genus_id (id, name), code, notes'
+  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status, characteristics), genus:genus_id (id, name, details), code, notes'
 
 /** Tabla embebida con la foto principal (ver COLLECTION_PLANT_SELECT). */
 export const MAIN_PHOTO_TABLE = 'plant_photos'
@@ -116,8 +120,17 @@ export type CollectionPlantRow = Pick<
    * simuladas; sin ella, la planta no tiene foto.
    */
   plant_photos?: readonly CollectionPlantPhotoRow[] | null
-  species: Pick<Species, 'id' | 'scientific_name' | 'type' | 'status'> | null
-  genus: Pick<Genus, 'id' | 'name'>
+  species:
+    | (Pick<Species, 'id' | 'scientific_name' | 'type' | 'status'> & {
+        /**
+         * Características de la especie (#356). Opcional en el tipo por las
+         * respuestas simuladas anteriores; sin ella, no hay texto.
+         */
+        characteristics?: string | null
+      })
+    | null
+  /** Detalle del género (#356), opcional como characteristics. */
+  genus: Pick<Genus, 'id' | 'name'> & { details?: string | null }
 }
 
 /** Una foto embebida de plant_photos (ver COLLECTION_PLANT_SELECT). */
@@ -132,12 +145,20 @@ export interface CollectionSpecies {
   scientificName: string
   type: SpeciesType
   status: SpeciesStatus
+  /**
+   * Características de la especie (#356): texto del catálogo de una línea,
+   * hasta 240 caracteres; null si no hay. Se ve en la tarjeta (recortado), en
+   * el detalle y en la vista previa.
+   */
+  characteristics: string | null
 }
 
 /** Género de la planta (el de su especie si la tiene; si no, el que eligió el usuario). */
 export interface CollectionGenus {
   id: string
   name: string
+  /** Detalle del género (#356), hasta 240 caracteres; null si no hay. */
+  details: string | null
 }
 
 /** Una planta de la colección, lista para mostrar, filtrar y exportar. */
@@ -227,6 +248,15 @@ export function mainPhotoOf(
   return main
 }
 
+/**
+ * Un texto opcional del catálogo: la cadena si trae algo, null si falta, es
+ * de otro tipo o está vacía. Sirve para las filas y para las copias locales
+ * guardadas antes de que existiera el campo (#356).
+ */
+export function textOf(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null
+}
+
 /** Pasa una fila de la consulta al modelo de la colección. */
 export function toCollectionPlant(row: CollectionPlantRow): CollectionPlant {
   const main = mainPhotoOf(row.plant_photos)
@@ -236,6 +266,7 @@ export function toCollectionPlant(row: CollectionPlantRow): CollectionPlant {
         scientificName: row.species.scientific_name,
         type: row.species.type,
         status: row.species.status,
+        characteristics: textOf(row.species.characteristics),
       }
     : null
   return {
@@ -244,7 +275,11 @@ export function toCollectionPlant(row: CollectionPlantRow): CollectionPlant {
     displayNameIsScientific: species !== null,
     enteredName: row.entered_name,
     species,
-    genus: { id: row.genus.id, name: row.genus.name },
+    genus: {
+      id: row.genus.id,
+      name: row.genus.name,
+      details: textOf(row.genus.details),
+    },
     type: row.type,
     validation: row.validation,
     status: row.status,

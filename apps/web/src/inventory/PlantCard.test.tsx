@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -115,6 +115,83 @@ it('abre las dos opciones de la tarjeta y devuelve el foco con Escape', async ()
   expect(trigger).toHaveFocus()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+})
+
+describe('características de la especie (#356)', () => {
+  const CHARACTERISTICS =
+    'Epífita de hojas anchas; varas largas de flores blancas y duraderas.'
+  const GENUS_DETAILS = 'Epífitas de hojas anchas, sin pseudobulbos.'
+  const withTexts = (): CollectionPlant =>
+    plant({
+      displayName: 'Phalaenopsis amabilis',
+      notes: 'Riego los domingos.',
+      species: {
+        id: 'species-amabilis',
+        scientificName: 'Phalaenopsis amabilis',
+        type: 'species',
+        status: 'validated',
+        characteristics: CHARACTERISTICS,
+      },
+      genus: { id: 'genus-phal', name: 'Phalaenopsis', details: GENUS_DETAILS },
+    })
+
+  it('la tarjeta muestra las de su especie antes de las notas, que quedan en una línea', async () => {
+    const { source } = fakeSource()
+    renderCard(source, withTexts())
+    const card = screen.getByRole('article', { name: 'Phalaenopsis amabilis' })
+    const characteristics = screen.getByText(CHARACTERISTICS)
+    expect(card).toContainElement(characteristics)
+    expect(characteristics).toHaveClass('line-clamp-2')
+    expect(characteristics.nextElementSibling).toBe(
+      screen.getByText('Riego los domingos.'),
+    )
+    expect(screen.getByText('Riego los domingos.')).toHaveClass('truncate')
+    // El detalle del género no va en la tarjeta.
+    expect(card).not.toHaveTextContent(GENUS_DETAILS)
+    await expectNoAxeViolations()
+  })
+
+  it('sin especie enlazada, ni características ni hueco: las notas como siempre', () => {
+    const { source } = fakeSource()
+    renderCard(source, {
+      ...withTexts(),
+      species: null,
+      displayNameIsScientific: false,
+    })
+    expect(
+      screen.queryByText(/Características de la especie/),
+    ).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.orki-card__meta')).toHaveLength(1)
+    expect(screen.getByText('Riego los domingos.')).toHaveClass('line-clamp-2')
+  })
+
+  it('con especie sin texto, tampoco', () => {
+    const { source } = fakeSource()
+    renderCard(source, plant({ displayName: 'Phalaenopsis amabilis' }))
+    expect(document.querySelector('.orki-card__meta')).toBeNull()
+  })
+
+  it('«Ver detalle de especie» muestra las características completas, sin el detalle del género', async () => {
+    const { source } = fakeSource()
+    renderCard(source, withTexts())
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('button', { name: 'Opciones de Phalaenopsis amabilis' }),
+    )
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Ver detalle de especie' }),
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Detalle de especie',
+    })
+    expect(
+      within(dialog).getByText('Características de la especie'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText(CHARACTERISTICS).tagName).toBe('DD')
+    expect(dialog).not.toHaveTextContent(GENUS_DETAILS)
+    expect(dialog).not.toHaveTextContent('Sobre el género')
+    await expectNoAxeViolations()
+  })
 })
 
 describe('número de fotos', () => {

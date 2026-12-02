@@ -29,6 +29,13 @@ export type CollectionCardProps = Omit<
   badge?: ReactNode
   /** Ubicación, con el icono map-pin; sin ella no hay fila. */
   location?: ReactNode
+  /**
+   * Características de la especie enlazada (#356), antes de las notas y
+   * recortadas a dos líneas (el texto completo está en el detalle). Con
+   * ellas, las notas quedan en una línea; sin ellas, ni fila ni hueco.
+   */
+  characteristics?: string
+  /** Notas del ejemplar: dos líneas, o una si hay características. */
   notes?: string
   flowerColor?: string
   acquisitionDate?: { value: string; label: string }
@@ -80,6 +87,7 @@ export function CollectionCard({
   nickname,
   badge,
   location,
+  characteristics,
   notes,
   flowerColor,
   acquisitionDate,
@@ -241,7 +249,19 @@ export function CollectionCard({
         {nickname != null && (
           <p className="orki-card__common font-semibold">{nickname}</p>
         )}
-        {notes && <p className="orki-card__meta line-clamp-2">{notes}</p>}
+        {characteristics && (
+          <p className="orki-card__meta line-clamp-2">
+            <span className="sr-only">Características de la especie: </span>
+            {characteristics}
+          </p>
+        )}
+        {notes && (
+          <p
+            className={`orki-card__meta ${characteristics ? 'max-w-full truncate' : 'line-clamp-2'}`}
+          >
+            {notes}
+          </p>
+        )}
         {(flowerColor || acquisitionDate || location != null) && (
           <div className="mt-space-2 flex w-full grow flex-col border-t border-neutral-200 pt-space-2">
             {flowerColor && (

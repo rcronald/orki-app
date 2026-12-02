@@ -46,7 +46,7 @@ describe('unlinkedPlantsNamed', () => {
       namesOf([
         unlinked('Phalaenopsis grandiflora'),
         unlinked('Epidendrum amabile', {
-          genus: { id: 'genus-epi', name: 'Epidendrum' },
+          genus: { id: 'genus-epi', name: 'Epidendrum', details: null },
         }),
       ]),
     ).toEqual(['Epidendrum amabile', 'Phalaenopsis grandiflora'])

@@ -126,6 +126,80 @@ describe('CollectionCard', () => {
     })
   })
 
+  describe('características de la especie y notas (#356)', () => {
+    const CHARACTERISTICS =
+      'Epífita de hojas anchas y carnosas; varas largas de flores blancas, planas y duraderas.'
+
+    it.each(['grid', 'list'] as const)(
+      '%s: las características en dos líneas, antes de las notas, que quedan en una',
+      async (layout) => {
+        render(
+          <main>
+            <CollectionCard
+              scientificName="Phalaenopsis amabilis"
+              layout={layout}
+              nickname="La blanca"
+              characteristics={CHARACTERISTICS}
+              notes="Riego los domingos."
+            />
+          </main>,
+        )
+
+        const characteristics = screen.getByText(CHARACTERISTICS)
+        expect(characteristics).toHaveClass('orki-card__meta', 'line-clamp-2')
+        expect(characteristics).toHaveTextContent(
+          `Características de la especie: ${CHARACTERISTICS}`,
+        )
+        const notes = screen.getByText('Riego los domingos.')
+        expect(notes).toHaveClass('orki-card__meta', 'truncate', 'max-w-full')
+        expect(notes).not.toHaveClass('line-clamp-2')
+        // Las características van justo después del apodo y antes de las notas.
+        expect(screen.getByText('La blanca').nextElementSibling).toBe(
+          characteristics,
+        )
+        expect(characteristics.nextElementSibling).toBe(notes)
+        await expectNoAxeViolations()
+      },
+    )
+
+    it('sin características, las notas en dos líneas como siempre', () => {
+      render(
+        <CollectionCard
+          scientificName="Phalaenopsis amabilis"
+          notes="Riego los domingos."
+        />,
+      )
+      const notes = screen.getByText('Riego los domingos.')
+      expect(notes).toHaveClass('orki-card__meta', 'line-clamp-2')
+      expect(notes).not.toHaveClass('truncate')
+      expect(document.querySelectorAll('.orki-card__meta')).toHaveLength(1)
+    })
+
+    it('sin características ni notas, ni fila ni hueco', () => {
+      render(
+        <CollectionCard
+          scientificName="Phalaenopsis amabilis"
+          characteristics=""
+        />,
+      )
+      expect(document.querySelector('.orki-card__meta')).toBeNull()
+      expect(
+        screen.queryByText(/Características de la especie/),
+      ).not.toBeInTheDocument()
+    })
+
+    it('solo características: una fila, sin la de notas', () => {
+      render(
+        <CollectionCard
+          scientificName="Phalaenopsis amabilis"
+          characteristics={CHARACTERISTICS}
+        />,
+      )
+      expect(document.querySelectorAll('.orki-card__meta')).toHaveLength(1)
+      expect(screen.getByText(CHARACTERISTICS)).toHaveClass('line-clamp-2')
+    })
+  })
+
   describe('número de fotos', () => {
     const PHOTO = { src: '/foto.jpg', alt: 'Cattleya trianae en flor' }
 

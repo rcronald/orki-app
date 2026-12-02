@@ -562,9 +562,14 @@ export class SupabaseSimulado {
             scientific_name: especie.scientific_name,
             type: especie.type,
             status: especie.status,
+            characteristics: especie.characteristics ?? null,
           }
         : null,
-      genus: { id: genero.id, name: genero.name },
+      genus: {
+        id: genero.id,
+        name: genero.name,
+        details: genero.details ?? null,
+      },
     }
   }
 

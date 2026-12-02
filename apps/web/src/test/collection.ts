@@ -6,11 +6,17 @@ import type {
 // Datos de prueba de la colección: filas como las devuelve PostgREST y plantas
 // del modelo en memoria, con valores por defecto que cada prueba sobrescribe.
 
-export const PHALAENOPSIS = { id: 'genus-phal', name: 'Phalaenopsis' }
-export const CATTLEYA = { id: 'genus-catt', name: 'Cattleya' }
+// Sin detalle del género (#356) salvo que la prueba lo ponga.
+export const PHALAENOPSIS = {
+  id: 'genus-phal',
+  name: 'Phalaenopsis',
+  details: null,
+}
+export const CATTLEYA = { id: 'genus-catt', name: 'Cattleya', details: null }
 export const RHYNCHOLAELIOCATTLEYA = {
   id: 'genus-rlc',
   name: '× Rhyncholaeliocattleya',
+  details: null,
 }
 
 /** Fila de plants con su especie y su género embebidos. */
@@ -47,6 +53,7 @@ export function plantRow(
       scientific_name: 'Phalaenopsis amabilis',
       type: 'species',
       status: 'validated',
+      characteristics: null,
     },
     genus: PHALAENOPSIS,
     ...overrides,
@@ -64,6 +71,7 @@ export function speciesNamed(
     scientificName,
     type: 'species',
     status: 'validated',
+    characteristics: null,
   }
 }
 
@@ -82,6 +90,7 @@ export function plant(
       scientificName: 'Phalaenopsis amabilis',
       type: 'species',
       status: 'validated',
+      characteristics: null,
     },
     genus: PHALAENOPSIS,
     type: 'species',

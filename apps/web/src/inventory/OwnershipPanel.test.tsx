@@ -32,6 +32,7 @@ const maxima = plant({
     scientificName: 'Cattleya maxima',
     type: 'species',
     status: 'validated',
+    characteristics: null,
   },
   genus: CATTLEYA,
 })
@@ -43,6 +44,7 @@ const labiataLost = plant({
     scientificName: 'Cattleya labiata',
     type: 'species',
     status: 'validated',
+    characteristics: null,
   },
   genus: CATTLEYA,
   status: 'lost',
