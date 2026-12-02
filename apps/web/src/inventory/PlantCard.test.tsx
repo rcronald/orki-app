@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CollectionPlant } from '../collection/model.ts'
@@ -88,25 +89,32 @@ describe('enlace al detalle', () => {
   })
 })
 
-describe('identificador', () => {
-  it('se ve bajo el nombre y describe la tarjeta sin cambiar su nombre', async () => {
-    const { source } = fakeSource()
-    renderCard(source, { ...withPhoto(), code: 'CAT-012' })
-    const card = screen.getByRole('article', {
-      name: 'Cattleya labiata',
-      description: 'Identificador CAT-012.',
-    })
-    expect(card).toHaveTextContent('CAT-012')
-    await expectNoAxeViolations()
+it('abre las dos opciones de la tarjeta y devuelve el foco con Escape', async () => {
+  const { source } = fakeSource()
+  const value = { ...withPhoto(), code: 'CAT-012' }
+  renderCard(source, value)
+  expect(screen.getByRole('article')).not.toHaveTextContent('CAT-012')
+  const user = userEvent.setup()
+  const trigger = screen.getByRole('button', {
+    name: 'Opciones de Cattleya labiata',
   })
-
-  it('sin identificador (una copia antigua), nada', () => {
-    const { source } = fakeSource()
-    renderCard(source, { ...withPhoto(), code: null })
-    const card = screen.getByRole('article', { name: 'Cattleya labiata' })
-    expect(card).not.toHaveAttribute('aria-describedby')
-    expect(card).not.toHaveTextContent('Identificador')
-  })
+  await user.click(trigger)
+  expect(
+    screen.getByRole('menuitem', { name: 'Ver floración de especie' }),
+  ).toBeVisible()
+  await user.click(
+    screen.getByRole('menuitem', { name: 'Ver detalle de especie' }),
+  )
+  expect(
+    await screen.findByRole('dialog', { name: 'Detalle de especie' }),
+  ).toHaveTextContent('CAT-012')
+  expect(
+    screen.getByRole('link', { name: 'Abrir ficha completa' }),
+  ).toHaveAttribute('href', `/coleccion/${value.id}`)
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
 
 describe('número de fotos', () => {
@@ -115,7 +123,7 @@ describe('número de fotos', () => {
     renderCard(source, { ...withPhoto(), photoCount: 3 })
     const card = screen.getByRole('article', {
       name: 'Cattleya labiata',
-      description: 'Identificador PHA-001. 3 fotos',
+      description: '3 fotos',
     })
     expect(card.querySelector('.orki-count')).toHaveTextContent('3')
     expect(

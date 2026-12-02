@@ -119,24 +119,25 @@ for (const ancho of [360, 1440]) {
   )
 }
 
-test('el identificador en la tarjeta, en cuadrícula y en lista', async ({
+test('el identificador aparece en el detalle, en cuadrícula y en lista', async ({
   page,
 }) => {
   await page.goto('/coleccion')
   const vista = page.getByRole('group', { name: 'Vista' })
   for (const nombre of ['Cuadrícula', 'Lista']) {
     await vista.getByRole('button', { name: nombre }).click()
-    // El nombre de la tarjeta sigue siendo el del encabezado; el
-    // identificador va en su descripción.
     const amabilis = page.getByRole('article', {
       name: 'Phalaenopsis amabilis',
       exact: true,
     })
-    await expect(amabilis).toContainText('PHA-001')
-    await expect(amabilis).toHaveAccessibleDescription('Identificador PHA-001.')
-    await expect(
-      page.getByRole('article', { name: 'Cattleya maxima', exact: true }),
-    ).toContainText('CAT-002')
+    await expect(amabilis).not.toContainText('PHA-001')
+    await amabilis
+      .getByRole('button', { name: 'Opciones de Phalaenopsis amabilis' })
+      .click()
+    await page.getByRole('menuitem', { name: 'Ver detalle de especie' }).click()
+    const detalle = page.getByRole('dialog', { name: 'Detalle de especie' })
+    await expect(detalle).toContainText('PHA-001')
+    await detalle.getByRole('button', { name: 'Cerrar' }).click()
   }
 })
 

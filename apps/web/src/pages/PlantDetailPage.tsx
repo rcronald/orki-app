@@ -197,6 +197,9 @@ export default function PlantDetailPage() {
         }}
       >
         <PlantDetailContent
+          bloomOnly={
+            new URLSearchParams(location.search).get('fotos') === 'floracion'
+          }
           plant={plant}
           userId={userId}
           readOnly={readOnly}
@@ -303,6 +306,7 @@ export default function PlantDetailPage() {
 }
 
 interface PlantDetailContentProps {
+  bloomOnly: boolean
   plant: CollectionPlant
   userId: string | null
   readOnly: ReadOnlyReason | null
@@ -318,6 +322,7 @@ interface PlantDetailContentProps {
  * plant_photos.
  */
 function PlantDetailContent({
+  bloomOnly,
   plant,
   userId,
   readOnly,
@@ -417,9 +422,10 @@ function PlantDetailContent({
       }
       gallery={
         <PlantGallery
-          key={plant.id}
+          key={`${plant.id}:${bloomOnly}`}
           plant={plant}
           gallery={gallery}
+          bloomOnly={bloomOnly}
           readOnly={readOnly}
           services={services}
           onPlantUpdated={onPlantUpdated}

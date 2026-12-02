@@ -108,9 +108,10 @@ describe('CollectionCard', () => {
         const code = screen.getByText('PHA-001')
         expect(code).toHaveClass('orki-card__meta')
         // Justo después del nombre.
-        expect(card.querySelector('.orki-card__name')?.nextElementSibling).toBe(
-          code,
-        )
+        expect(
+          card.querySelector('.orki-card__name')?.parentElement
+            ?.nextElementSibling,
+        ).toBe(code)
         await expectNoAxeViolations()
       },
     )

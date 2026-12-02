@@ -108,7 +108,7 @@ function missesOptionalData(plant: CollectionPlant): boolean {
  * en el catálogo si está vinculada y, si falta algún dato opcional y se
  * puede editar, «Completar datos», discreto.
  */
-function PlantData({
+export function PlantData({
   plant,
   canEdit,
 }: {

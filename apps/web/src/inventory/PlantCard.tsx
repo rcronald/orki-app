@@ -1,14 +1,18 @@
-import { memo, useRef, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { PLANT_TYPE_LABEL } from '../collection/labels.ts'
+import { FLOWER_COLOR_LABEL, PLANT_TYPE_LABEL } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import { CollectionCard } from '../components/ui/CollectionCard.tsx'
+import { MenuButton } from '../components/ui/MenuButton.tsx'
 import { StatusBadge } from '../components/ui/StatusBadge.tsx'
+import { formatCalendarDate } from '../detail/format.ts'
 import { FROM_INVENTORY } from '../detail/navigation.ts'
 import { plantDetailPath } from '../routes/paths.ts'
 import { plantValidationStatus } from './plant-display.ts'
 import type { InventoryView } from './preferences.ts'
 import { usePlantThumbnail } from './usePlantThumbnail.ts'
+
+const PlantPreviewModal = lazy(() => import('./PlantPreviewModal.tsx'))
 
 interface PlantCardProps {
   plant: CollectionPlant
@@ -20,10 +24,7 @@ interface PlantCardProps {
 // marcador sin foto, nombre (en cursiva si es del catálogo; el ingresado, sin
 // cursiva, si está por validar), apodo y ubicación si los hay, e insignia solo
 // cuando el nombre pide atención: «Nombre por validar» o «No identificable».
-// Con más de una foto, el número sobre la esquina de la foto (#181). Bajo el
-// nombre, el identificador («PHA-001», #292), que distingue las tarjetas de
-// varias plantas de la misma especie; una copia sin conexión anterior al
-// #265 no lo trae y no se pinta.
+// Con más de una foto, el número sobre la esquina de la foto (#181).
 // Las validadas no llevan insignia: es lo normal. La miniatura se pide solo
 // cuando la tarjeta está cerca de la pantalla (usePlantThumbnail).
 //
@@ -41,35 +42,80 @@ export const PlantCard = memo(function PlantCard({
   headingLevel,
 }: PlantCardProps) {
   const ref = useRef<HTMLElement>(null)
+  const [preview, setPreview] = useState<'detail' | 'bloom' | null>(null)
   const photo = usePlantThumbnail(plant, ref)
   const status = plantValidationStatus(plant)
+  const detailPath = plantDetailPath(plant.id)
   return (
-    <CollectionCard
-      ref={ref}
-      className="h-full"
-      layout={view}
-      headingLevel={headingLevel}
-      scientificName={plant.displayName}
-      nameStyle={plant.displayNameIsScientific ? 'scientific' : 'plain'}
-      nickname={plant.nickname ?? undefined}
-      location={plant.location ?? undefined}
-      code={plant.code ?? undefined}
-      badge={
-        status === 'validated' ? undefined : <StatusBadge status={status} />
-      }
-      typeLabel={PLANT_TYPE_LABEL[plant.type]}
-      genus={plant.genus.name}
-      photo={photo}
-      photoCount={plant.photoCount}
-      renderName={(name: ReactNode) => (
-        <Link
-          to={plantDetailPath(plant.id)}
-          state={FROM_INVENTORY}
-          className="orki-card__link"
-        >
-          {name}
-        </Link>
+    <>
+      <CollectionCard
+        ref={ref}
+        className="h-full"
+        layout={view}
+        headingLevel={headingLevel}
+        scientificName={plant.displayName}
+        nameStyle={plant.displayNameIsScientific ? 'scientific' : 'plain'}
+        nickname={plant.nickname ?? undefined}
+        location={plant.location ?? undefined}
+        notes={plant.notes ?? undefined}
+        flowerColor={
+          plant.flowerColor ? FLOWER_COLOR_LABEL[plant.flowerColor] : undefined
+        }
+        acquisitionDate={{
+          value: plant.acquiredOn,
+          label: formatCalendarDate(plant.acquiredOn, 'short'),
+        }}
+        badge={
+          status === 'validated' ? undefined : <StatusBadge status={status} />
+        }
+        typeLabel={PLANT_TYPE_LABEL[plant.type]}
+        genus={plant.genus.name}
+        photo={photo}
+        photoCount={plant.photoCount}
+        actions={
+          <MenuButton
+            hideChevron
+            className="z-[3] shrink-[0] [&_.orki-menu__popup]:min-w-[0] [&_.orki-menu__popup]:max-w-[min(200px,calc(50vw_-_var(--space-6)))] [&>.orki-menu__button]:grid [&>.orki-menu__button]:size-[44px] [&>.orki-menu__button]:min-h-[44px] [&>.orki-menu__button]:place-items-center [&>.orki-menu__button]:p-[0]"
+            items={[
+              {
+                kind: 'action',
+                label: 'Ver detalle de especie',
+                icon: 'book-open',
+                onSelect: () => setPreview('detail'),
+              },
+              {
+                kind: 'action',
+                label: 'Ver floración de especie',
+                icon: 'flower',
+                onSelect: () => setPreview('bloom'),
+              },
+            ]}
+          >
+            <span aria-hidden="true" className="text-[24px]">
+              ⋮
+            </span>
+            <span className="sr-only">Opciones de {plant.displayName}</span>
+          </MenuButton>
+        }
+        renderName={(name: ReactNode) => (
+          <Link
+            to={detailPath}
+            state={FROM_INVENTORY}
+            className="orki-card__link"
+          >
+            {name}
+          </Link>
+        )}
+      />
+      {preview !== null && (
+        <Suspense fallback={null}>
+          <PlantPreviewModal
+            plant={plant}
+            view={preview}
+            onClose={() => setPreview(null)}
+          />
+        </Suspense>
       )}
-    />
+    </>
   )
 })

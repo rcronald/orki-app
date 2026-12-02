@@ -38,6 +38,8 @@ export interface MenuButtonProps {
    */
   header?: ReactNode
   className?: string
+  /** Oculta la flecha cuando el botón ya tiene un icono de menú. */
+  hideChevron?: boolean
 }
 
 // Botón con menú del sistema (orki-menu, #206 y #207), según el patrón «menu
@@ -55,6 +57,7 @@ export function MenuButton({
   items,
   header,
   className,
+  hideChevron = false,
 }: MenuButtonProps) {
   const id = useId()
   const buttonId = `${id}-boton`
@@ -157,7 +160,7 @@ export function MenuButton({
         onKeyDown={onButtonKeyDown}
       >
         {children}
-        <Icon name="chevron-down" />
+        {!hideChevron && <Icon name="chevron-down" />}
       </button>
       <div className="orki-menu__popup" hidden={!open}>
         {header != null && <div className="orki-menu__header">{header}</div>}

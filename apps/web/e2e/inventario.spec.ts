@@ -431,12 +431,8 @@ for (const ancho of [360, 1440]) {
             .getByRole('button', { name: vista }),
         ).toHaveAttribute('aria-pressed', 'true')
 
-        // Con tres fotos: el número en el extremo inferior derecho y «3 fotos» para el lector,
-        // tras el identificador (#292); el nombre de la tarjeta sigue siendo
-        // el de la planta.
-        await expect(maxima).toHaveAccessibleDescription(
-          'Identificador CAT-002. 3 fotos',
-        )
+        // El lector anuncia el número de fotos como descripción de la tarjeta.
+        await expect(maxima).toHaveAccessibleDescription('3 fotos')
         const numero = maxima.locator('.orki-count')
         await expect(numero).toBeVisible()
         await expect(numero.locator('span[aria-hidden="true"]')).toHaveText('3')
@@ -460,11 +456,9 @@ for (const ancho of [360, 1440]) {
           maxima.getByText('Cattleya', { exact: true }),
         ).toBeVisible()
 
-        // Con una foto (o ninguna), nada: solo el identificador.
+        // Con una foto o ninguna no hay indicador.
         await expect(amabilis.locator('.orki-count')).toHaveCount(0)
-        await expect(amabilis).toHaveAccessibleDescription(
-          'Identificador PHA-001.',
-        )
+        await expect(amabilis).not.toHaveAttribute('aria-describedby')
 
         await sinDesplazamientoHorizontal(page)
         await revisarAccesibilidad(`número de fotos en ${vista.toLowerCase()}`)
