@@ -10,6 +10,7 @@ import type {
   SpeciesStatus,
   SpeciesType,
 } from '../lib/database.ts'
+import { isFlowerPattern, type FlowerPattern } from './labels.ts'
 
 // Modelo de la colección en memoria (issue #93).
 //
@@ -56,9 +57,13 @@ import type {
  * characteristics y details (#356): las características de la especie y el
  * detalle del género, textos del catálogo de hasta 240 caracteres que escribe
  * el administrador (#353); null si no hay.
+ *
+ * flower_secondary_color, flower_lip_color, flower_pattern y
+ * flower_color_detail (#363): el resto del color de la flor, junto al
+ * principal (flower_color).
  */
 export const COLLECTION_PLANT_SELECT =
-  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status, characteristics), genus:genus_id (id, name, details), code, notes'
+  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, flower_secondary_color, flower_lip_color, flower_pattern, flower_color_detail, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status, characteristics), genus:genus_id (id, name, details), code, notes'
 
 /** Tabla embebida con la foto principal (ver COLLECTION_PLANT_SELECT). */
 export const MAIN_PHOTO_TABLE = 'plant_photos'
@@ -104,6 +109,14 @@ export type CollectionPlantRow = Pick<
   | 'updated_at'
   | 'notes'
 > & {
+  /**
+   * El resto del color de la flor (#363). Opcionales en el tipo por las
+   * respuestas simuladas anteriores; sin ellos, no hay valor.
+   */
+  flower_secondary_color?: FlowerColor | null
+  flower_lip_color?: FlowerColor | null
+  flower_pattern?: string | null
+  flower_color_detail?: string | null
   /**
    * Identificador (#264). Nunca es null en la base, pero los tipos generados
    * dan nullable toda columna generada y postgrest-js lo infiere así.
@@ -187,7 +200,18 @@ export interface CollectionPlant {
   origin: string | null
   location: string | null
   nickname: string | null
+  /** Color principal de la flor; null si no se indicó. */
   flowerColor: FlowerColor | null
+  /**
+   * Color secundario y del labelo (#363); null si no se indicaron. La base no
+   * admite bicolor en ninguno de los dos.
+   */
+  flowerSecondaryColor: FlowerColor | null
+  flowerLipColor: FlowerColor | null
+  /** Patrón de la flor (#363); null si no se indicó. */
+  flowerPattern: FlowerPattern | null
+  /** Detalle de color en texto libre (#363), hasta 120 caracteres; null si no hay. */
+  flowerColorDetail: string | null
   /**
    * Si la foto principal es en floración (plant_photos.in_bloom de la
    * principal); false sin foto.
@@ -290,6 +314,12 @@ export function toCollectionPlant(row: CollectionPlantRow): CollectionPlant {
     location: row.location,
     nickname: row.nickname,
     flowerColor: row.flower_color,
+    flowerSecondaryColor: row.flower_secondary_color ?? null,
+    flowerLipColor: row.flower_lip_color ?? null,
+    flowerPattern: isFlowerPattern(row.flower_pattern)
+      ? row.flower_pattern
+      : null,
+    flowerColorDetail: textOf(row.flower_color_detail),
     photoInBloom: main?.in_bloom ?? false,
     photoPath: main?.photo_path ?? null,
     thumbnailPath: main?.thumbnail_path ?? null,

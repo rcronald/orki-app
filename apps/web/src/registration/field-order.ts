@@ -1,13 +1,17 @@
-import type { PlantFormField, PlantFormValues } from './form-state.ts'
+import {
+  hasFlowerColorValues,
+  type PlantFormField,
+  type PlantFormValues,
+} from './form-state.ts'
 
 // Orden y agrupación de los campos de la planta, el mismo en el registro
 // (PlantForm) y en la edición (EditPlantForm), definido solo aquí (#334).
 //
 // A la vista van el nombre, el género, el tipo y, en una fila, la fecha de
 // adquisición con PLACE_FIELDS.beside. En «Más detalles» van
-// PLACE_FIELDS.inDetails, el apodo y el color de la flor; después, lo propio
-// de cada formulario: «La foto principal es en floración» en el registro y
-// «Notas» en la edición.
+// PLACE_FIELDS.inDetails, el apodo y el bloque «Color de la flor» (#363);
+// después, lo propio de cada formulario: «La foto principal es en floración»
+// en el registro y «Notas» en la edición.
 //
 // Para llevar la ubicación a la vista y el origen a «Más detalles», basta con
 // intercambiar los dos valores de PLACE_FIELDS: el orden del foco, la
@@ -51,6 +55,6 @@ export function hasDetailValues(values: PlantFormValues): boolean {
   return (
     values[PLACE_FIELDS.inDetails].trim() !== '' ||
     values.nickname.trim() !== '' ||
-    values.flowerColor !== null
+    hasFlowerColorValues(values)
   )
 }

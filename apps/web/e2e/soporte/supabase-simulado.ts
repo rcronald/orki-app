@@ -220,6 +220,44 @@ const COLUMNAS_DE_FOTO_DE_PLANTS = [
   'photo_in_bloom',
 ] as const
 
+const PATRONES_DE_FLOR = [
+  'solid',
+  'spotted',
+  'striped',
+  'veined',
+  'tessellated',
+  'picotee',
+  'gradient',
+]
+
+/**
+ * Las restricciones del color de la flor (#362) que incumple una escritura en
+ * plants, o null: sin bicolor en el secundario ni en el labelo, el patrón de
+ * la lista y el detalle limpio (sin espacios sobrantes) de hasta 120.
+ */
+function restriccionDelColor(cuerpo: Partial<Planta>): string | null {
+  if (cuerpo.flower_secondary_color === 'bicolor') {
+    return 'plants_flower_secondary_color_valid'
+  }
+  if (cuerpo.flower_lip_color === 'bicolor') {
+    return 'plants_flower_lip_color_valid'
+  }
+  const patron = cuerpo.flower_pattern
+  if (typeof patron === 'string' && !PATRONES_DE_FLOR.includes(patron)) {
+    return 'plants_flower_pattern_valid'
+  }
+  const detalle = cuerpo.flower_color_detail
+  if (typeof detalle === 'string') {
+    if (detalle === '' || detalle !== detalle.trim().replace(/\s+/g, ' ')) {
+      return 'plants_flower_color_detail_clean'
+    }
+    if ([...detalle].length > 120) {
+      return 'plants_flower_color_detail_length'
+    }
+  }
+  return null
+}
+
 /** ¿Está la ruta dentro de <usuario>/<planta>/ y con un solo nombre de archivo? */
 function rutaDeLaPlanta(ruta: unknown, usuario: string, planta: string) {
   const carpeta = `${usuario}/${planta}/`
@@ -576,6 +614,10 @@ export class SupabaseSimulado {
       location: planta.location,
       nickname: planta.nickname,
       flower_color: planta.flower_color,
+      flower_secondary_color: planta.flower_secondary_color ?? null,
+      flower_lip_color: planta.flower_lip_color ?? null,
+      flower_pattern: planta.flower_pattern ?? null,
+      flower_color_detail: planta.flower_color_detail ?? null,
       ...(/\bplant_photos\s*\(/.test(select) && { plant_photos: fotos }),
       // Campo calculado photo_count (#184): las filas de plant_photos.
       photo_count: this.fotos.filter((foto) => foto.plant_id === planta.id)
@@ -810,6 +852,14 @@ export class SupabaseSimulado {
         throw new Error(`la app ya no escribe plants.${antigua} (#186)`)
       }
     }
+    const colorInvalido = restriccionDelColor(cuerpo)
+    if ((metodo === 'POST' || metodo === 'PATCH') && colorInvalido) {
+      return errorPostgrest(
+        400,
+        '23514',
+        `violates check constraint "${colorInvalido}" (simulado)`,
+      )
+    }
     if (metodo === 'POST') {
       if (this.datos.plantas.some((p) => p.id === cuerpo.id)) {
         return errorPostgrest(
@@ -833,6 +883,10 @@ export class SupabaseSimulado {
         location: cuerpo.location ?? null,
         nickname: cuerpo.nickname ?? null,
         flower_color: cuerpo.flower_color ?? null,
+        flower_secondary_color: cuerpo.flower_secondary_color ?? null,
+        flower_lip_color: cuerpo.flower_lip_color ?? null,
+        flower_pattern: cuerpo.flower_pattern ?? null,
+        flower_color_detail: cuerpo.flower_color_detail ?? null,
         photo_in_bloom: false,
         photo_path: null,
         thumbnail_path: null,

@@ -1,4 +1,6 @@
+import { enumValues, type FlowerColor } from '../lib/database.ts'
 import type { ExtrasCoverage } from './extras-state.ts'
+import { isFlowerPattern } from './labels.ts'
 import {
   photoCountOf,
   textOf,
@@ -34,7 +36,8 @@ import type { OwnershipExtras, SpeciesExtraName } from './ownership.ts'
 //   Y con las características de la especie y el detalle del género (#356),
 //   que viajan dentro de la especie y el género de cada planta: una copia
 //   anterior no los trae y quedan en null (sin texto) hasta la siguiente
-//   lectura, sin descartar la copia.
+//   lectura, sin descartar la copia. Igual con el resto del color de la flor
+//   (#363): secundario, labelo, patrón y detalle quedan en null.
 // - La foto principal (#186): desde que se lee de plant_photos y no de las
 //   columnas de foto de plants, la planta en memoria sigue teniendo los
 //   mismos campos (photoPath, thumbnailPath y photoInBloom, los de la
@@ -152,8 +155,9 @@ function coverageFrom(stored: Partial<StoredCopy>): ExtrasCoverage | null {
 
 /**
  * La planta guardada, con los campos añadidos sin cambiar el formato aunque
- * la copia sea anterior: photoCount (#184), code y notes (#265), y las
- * características de la especie y el detalle del género (#356).
+ * la copia sea anterior: photoCount (#184), code y notes (#265), las
+ * características de la especie y el detalle del género (#356), y el resto
+ * del color de la flor (#363).
  */
 function withNewFields(plant: CollectionPlant): CollectionPlant {
   const stored = plant as Partial<CollectionPlant>
@@ -162,13 +166,41 @@ function withNewFields(plant: CollectionPlant): CollectionPlant {
   const notes = typeof stored.notes === 'string' ? stored.notes : null
   const species = speciesWithNewFields(plant.species)
   const genus = genusWithNewFields(plant.genus)
+  const flowerSecondaryColor = flowerColorOf(stored.flowerSecondaryColor)
+  const flowerLipColor = flowerColorOf(stored.flowerLipColor)
+  const flowerPattern = isFlowerPattern(stored.flowerPattern)
+    ? stored.flowerPattern
+    : null
+  const flowerColorDetail = textOf(stored.flowerColorDetail)
   return stored.photoCount === photoCount &&
     stored.code === code &&
     stored.notes === notes &&
     species === plant.species &&
-    genus === plant.genus
+    genus === plant.genus &&
+    stored.flowerSecondaryColor === flowerSecondaryColor &&
+    stored.flowerLipColor === flowerLipColor &&
+    stored.flowerPattern === flowerPattern &&
+    stored.flowerColorDetail === flowerColorDetail
     ? plant
-    : { ...plant, photoCount, code, notes, species, genus }
+    : {
+        ...plant,
+        photoCount,
+        code,
+        notes,
+        species,
+        genus,
+        flowerSecondaryColor,
+        flowerLipColor,
+        flowerPattern,
+        flowerColorDetail,
+      }
+}
+
+const FLOWER_COLORS: readonly unknown[] = enumValues.flower_color
+
+/** Un color guardado (#363), o null si falta o no es del enumerado. */
+function flowerColorOf(value: unknown): FlowerColor | null {
+  return FLOWER_COLORS.includes(value) ? (value as FlowerColor) : null
 }
 
 /** La especie guardada, con characteristics (#356) aunque la copia sea anterior. */

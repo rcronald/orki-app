@@ -45,6 +45,21 @@ export interface NombreDeEspecie {
   language: string | null
 }
 
+/** Valores del enumerado flower_color (#362). */
+export type ColorDeFlor =
+  | 'white'
+  | 'pink'
+  | 'purple'
+  | 'yellow'
+  | 'orange'
+  | 'cream'
+  | 'red'
+  | 'lilac'
+  | 'blue'
+  | 'green'
+  | 'brown'
+  | 'bicolor'
+
 export interface Planta {
   id: string
   user_id: string
@@ -58,8 +73,12 @@ export interface Planta {
   origin: string | null
   location: string | null
   nickname: string | null
-  flower_color:
-    'white' | 'pink' | 'purple' | 'yellow' | 'orange' | 'bicolor' | null
+  flower_color: ColorDeFlor | null
+  /** El resto del color de la flor (#363); sin el campo, null. */
+  flower_secondary_color?: ColorDeFlor | null
+  flower_lip_color?: ColorDeFlor | null
+  flower_pattern?: string | null
+  flower_color_detail?: string | null
   photo_in_bloom: boolean
   photo_path: string | null
   thumbnail_path: string | null

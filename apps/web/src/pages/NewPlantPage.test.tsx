@@ -1282,10 +1282,19 @@ describe('NewPlantPage', () => {
     await user.keyboard('Balcón')
     await user.tab()
     expect(nicknameInput()).toHaveFocus()
+    // El color principal (#363): el tabulador entra en la opción elegida
+    // («Sin definir») y las flechas eligen otra.
     await user.tab()
-    expect(chip('Blanco')).toHaveFocus()
-    await user.keyboard('{Enter}')
-    for (let i = 0; i < 6; i += 1) await user.tab()
+    expect(screen.getByRole('radio', { name: 'Sin definir' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: 'Blanco' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Blanco' })).toHaveFocus()
+    // Un tabulador sale de la cuadrícula: «Detalles opcionales», cerrada.
+    await user.tab()
+    expect(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    ).toHaveFocus()
+    await user.tab()
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
     await user.tab()
     expect(submitButton()).toHaveFocus()
@@ -1714,18 +1723,63 @@ describe('NewPlantPage: origen, "Más detalles" y borrador (#86)', () => {
 
     await user.click(detailsButton())
     expect(detailsButton()).toHaveAttribute('aria-expanded', 'true')
+    const mainColor = screen.getByRole('radiogroup', {
+      name: 'Color principal',
+    })
     expect(
-      within(screen.getByRole('group', { name: 'Color de la flor' }))
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Blanco', 'Rosado', 'Morado', 'Amarillo', 'Naranja', 'Bicolor'])
+      within(mainColor)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual([
+      'Sin definir',
+      'Blanco',
+      'Crema',
+      'Amarillo',
+      'Naranja',
+      'Rosado',
+      'Rojo',
+      'Lila',
+      'Púrpura',
+      'Azul',
+      'Verde',
+      'Marrón',
+    ])
+    expect(screen.getByRole('radio', { name: 'Sin definir' })).toBeChecked()
+    // Sin ningún valor no hay resumen.
+    expect(screen.queryByText('Así se verá:')).toBeNull()
     await user.type(locationInput(), '  Ventana   de la sala ')
     await user.type(nicknameInput(), 'La lila')
-    await user.click(chip('Rosado'))
-    // Tocar el color elegido lo quita; se elige otro.
-    await user.click(chip('Rosado'))
-    expect(chip('Rosado')).toHaveAttribute('aria-pressed', 'false')
-    await user.click(chip('Morado'))
+    await user.click(screen.getByRole('radio', { name: 'Rosado' }))
+    // «Sin definir» lo quita; se elige otro.
+    await user.click(screen.getByRole('radio', { name: 'Sin definir' }))
+    expect(screen.getByRole('radio', { name: 'Rosado' })).not.toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Púrpura' }))
+    expect(screen.getByText('Así se verá:')).toHaveTextContent(
+      'Así se verá: Púrpura',
+    )
+    // Los detalles opcionales, cerrados al empezar.
+    const optional = screen.getByRole('button', { name: 'Detalles opcionales' })
+    expect(optional).toHaveAttribute('aria-expanded', 'false')
+    await user.click(optional)
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Color secundario' }),
+      'Blanco',
+    )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Color del labelo' }),
+      'Amarillo',
+    )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Patrón' }),
+      'Rayado',
+    )
+    const detail = screen.getByRole('textbox', { name: 'Detalle de color' })
+    expect(detail).toHaveAttribute('maxlength', '120')
+    expect(detail).toHaveAttribute('placeholder', 'Ej. Manchas marrón rojizas')
+    await user.type(detail, '  Rayas   finas ')
+    expect(screen.getByText('Así se verá:')).toHaveTextContent(
+      'Así se verá: Púrpura con blanco, labelo amarillo, rayado. Rayas finas',
+    )
     await expectNoAxeViolations()
 
     await fillFreeName(user)
@@ -1742,6 +1796,10 @@ describe('NewPlantPage: origen, "Más detalles" y borrador (#86)', () => {
       location: 'Ventana de la sala',
       nickname: 'La lila',
       flower_color: 'purple',
+      flower_secondary_color: 'white',
+      flower_lip_color: 'yellow',
+      flower_pattern: 'striped',
+      flower_color_detail: 'Rayas finas',
     })
   })
 
@@ -1757,6 +1815,10 @@ describe('NewPlantPage: origen, "Más detalles" y borrador (#86)', () => {
       'location',
       'nickname',
       'flower_color',
+      'flower_secondary_color',
+      'flower_lip_color',
+      'flower_pattern',
+      'flower_color_detail',
       'photo_in_bloom',
     ]) {
       expect(insert).not.toHaveProperty(column)
@@ -1802,6 +1864,109 @@ describe('NewPlantPage: origen, "Más detalles" y borrador (#86)', () => {
     })
     // Guardar con éxito borra el borrador.
     expect(window.localStorage.getItem(draftKey)).toBeNull()
+  })
+
+  it('el color de la flor sobrevive a recargar a mitad (#363)', async () => {
+    const user = userEvent.setup()
+    const view = await renderPage()
+
+    await chooseAmabilis(user)
+    await user.click(detailsButton())
+    await user.click(screen.getByRole('radio', { name: 'Amarillo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Color del labelo' }),
+      'Púrpura',
+    )
+    expect(storedDraft()?.values).toMatchObject({
+      flowerColor: 'yellow',
+      flowerLipColor: 'purple',
+    })
+
+    view.unmount()
+    await renderPage()
+
+    expect(
+      await screen.findByText(PLANT_FORM_TEXT.draftRestored),
+    ).toBeInTheDocument()
+    expect(detailsButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('radio', { name: 'Amarillo' })).toBeChecked()
+    // Con un detalle guardado, los detalles opcionales vuelven abiertos.
+    expect(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('combobox', { name: 'Color del labelo' }),
+    ).toHaveValue('purple')
+    expect(screen.getByText('Así se verá:')).toHaveTextContent(
+      'Así se verá: Amarillo, labelo púrpura',
+    )
+
+    await user.click(submitButton())
+    await waitFor(() => expect(location()).toBe('/coleccion'))
+    expect(lastInsert()).toMatchObject({
+      flower_color: 'yellow',
+      flower_lip_color: 'purple',
+    })
+  })
+
+  it('un borrador anterior al #363 se recupera; su bicolor se ve elegido y se conserva', async () => {
+    const user = userEvent.setup()
+    // Como lo guardaba la versión anterior: sin secundario, labelo, patrón
+    // ni detalle, y con bicolor, que ya no se ofrece.
+    window.localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        version: PLANT_DRAFT_VERSION,
+        drafts: [
+          {
+            plantId: 'borrador-anterior',
+            savedAt: Date.now(),
+            values: {
+              name: 'La naranja del mercado',
+              species: null,
+              genus: GENERA.cattleya,
+              otherGenusOpen: false,
+              type: 'unknown',
+              acquiredOn: localDateString(),
+              origin: '',
+              location: '',
+              nickname: '',
+              flowerColor: 'bicolor',
+              photoInBloom: false,
+            },
+          },
+        ],
+      }),
+    )
+    await renderPage()
+
+    expect(
+      await screen.findByText(PLANT_FORM_TEXT.draftRestored),
+    ).toBeInTheDocument()
+    expect(detailsButton()).toHaveAttribute('aria-expanded', 'true')
+    const bicolor = screen.getByRole('radio', { name: 'Bicolor' })
+    expect(bicolor).toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Así se verá:')).toHaveTextContent(
+      'Así se verá: Bicolor',
+    )
+    // Elegir otro y volver: la opción no desaparece.
+    await user.click(screen.getByRole('radio', { name: 'Rojo' }))
+    await user.click(screen.getByRole('radio', { name: 'Bicolor' }))
+    await expectNoAxeViolations()
+
+    await user.click(submitButton())
+    await waitFor(() => expect(location()).toBe('/coleccion'))
+    expect(lastInsert()).toMatchObject({
+      id: 'borrador-anterior',
+      flower_color: 'bicolor',
+    })
+    expect(lastInsert()).not.toHaveProperty('flower_secondary_color')
   })
 
   it('el borrador de una cuenta no aparece con otra en el mismo dispositivo', async () => {
@@ -3185,7 +3350,18 @@ describe('NewPlantPage: sin conexión, con la sesión identificada en el disposi
     await user.click(detailsButton())
     await user.type(locationInput(), 'Balcón')
     await user.type(nicknameInput(), 'La naranja')
-    await user.click(chip('Naranja'))
+    await user.click(screen.getByRole('radio', { name: 'Naranja' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Patrón' }),
+      'Manchado',
+    )
+    await user.type(
+      screen.getByRole('textbox', { name: 'Detalle de color' }),
+      'Puntos rojos',
+    )
     await choosePhotos(user, container)
 
     // El aviso dice qué pasa y el botón queda desactivado con su motivo.
@@ -3205,6 +3381,8 @@ describe('NewPlantPage: sin conexión, con la sesión identificada en el disposi
       location: 'Balcón',
       nickname: 'La naranja',
       flowerColor: 'orange',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Puntos rojos',
     })
     await waitFor(() =>
       expect(
@@ -3228,6 +3406,9 @@ describe('NewPlantPage: sin conexión, con la sesión identificada en el disposi
       genus_id: GENERA.cattleya.id,
       type: 'unknown',
       origin: 'Feria de Lima',
+      flower_color: 'orange',
+      flower_pattern: 'spotted',
+      flower_color_detail: 'Puntos rojos',
     })
   })
 

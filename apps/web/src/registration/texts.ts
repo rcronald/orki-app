@@ -136,6 +136,18 @@ export const PLANT_FORM_TEXT = {
   nicknameLabel: 'Apodo',
   nicknameHint: 'Un nombre o etiqueta tuya. Opcional.',
   flowerColorLabel: 'Color de la flor',
+  /** Nombre del grupo de opciones del color principal (#363). */
+  flowerColorMain: 'Color principal',
+  /** «Sin valor» en la cuadrícula y en las listas del color. */
+  flowerColorNone: 'Sin definir',
+  flowerColorDetails: 'Detalles opcionales',
+  flowerSecondaryColorLabel: 'Color secundario',
+  flowerLipColorLabel: 'Color del labelo',
+  flowerPatternLabel: 'Patrón',
+  flowerColorDetailLabel: 'Detalle de color',
+  flowerColorDetailPlaceholder: 'Ej. Manchas marrón rojizas',
+  /** Antes del resumen: «Así se verá: Amarillo con naranja». */
+  flowerColorSummary: 'Así se verá:',
   draftRestored: 'Recuperamos lo que estabas escribiendo.',
   draftDiscard: 'Descartar borrador',
   /**
@@ -278,10 +290,12 @@ export const PLANT_EDIT_NOTICE_TEXT = {
   privacyNewTab: '(se abre en otra pestaña)',
 } as const
 
-// Etiquetas de los chips de color de flor y de tipo: viven en
+// Etiquetas del color de flor, del patrón y de los chips de tipo: viven en
 // collection/labels.ts, compartidas con el inventario y la exportación.
 export {
   FLOWER_COLOR_CHOICES,
   FLOWER_COLOR_LABEL,
+  FLOWER_PATTERN_LABEL,
+  FLOWER_PATTERNS,
   PLANT_TYPE_LABEL,
 } from '../collection/labels.ts'

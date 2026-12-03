@@ -34,6 +34,10 @@ export function plantRow(
     location: 'Ventana de la sala',
     nickname: 'La blanca',
     flower_color: 'white',
+    flower_secondary_color: 'pink',
+    flower_lip_color: 'yellow',
+    flower_pattern: 'spotted',
+    flower_color_detail: 'Manchas rosadas',
     // La foto principal, embebida de plant_photos (#186).
     plant_photos: [
       {
@@ -103,6 +107,10 @@ export function plant(
     location: null,
     nickname: null,
     flowerColor: null,
+    flowerSecondaryColor: null,
+    flowerLipColor: null,
+    flowerPattern: null,
+    flowerColorDetail: null,
     photoInBloom: false,
     photoPath: null,
     thumbnailPath: null,

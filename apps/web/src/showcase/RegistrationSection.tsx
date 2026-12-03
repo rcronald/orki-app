@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { isFlowerPattern } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import { Button } from '../components/ui/Button.tsx'
 import { Chip } from '../components/ui/Chip.tsx'
@@ -270,6 +271,12 @@ function samplePlant(insert: NewPlantInsert): CollectionPlant {
     location: insert.location ?? null,
     nickname: insert.nickname ?? null,
     flowerColor: insert.flower_color ?? null,
+    flowerSecondaryColor: insert.flower_secondary_color ?? null,
+    flowerLipColor: insert.flower_lip_color ?? null,
+    flowerPattern: isFlowerPattern(insert.flower_pattern)
+      ? insert.flower_pattern
+      : null,
+    flowerColorDetail: insert.flower_color_detail ?? null,
     // Como la base (#186): recién insertada no tiene foto; «en floración»
     // llega con la principal, en su fila de plant_photos.
     photoInBloom: false,
