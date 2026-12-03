@@ -26,6 +26,10 @@ const VALUES: PlantFormValues = {
   type: 'species',
   origin: 'Vivero Sol',
   flowerColor: 'white',
+  flowerSecondaryColor: 'pink',
+  flowerLipColor: 'yellow',
+  flowerPattern: 'veined',
+  flowerColorDetail: 'Venas rosadas',
 }
 const DRAFT: PlantDraft = {
   plantId: 'plant-1',
@@ -104,6 +108,30 @@ describe('borrador del registro', () => {
       }),
     ],
     [
+      'bicolor en el color secundario (#363)',
+      JSON.stringify({
+        ...DRAFT,
+        version: 1,
+        values: { ...VALUES, flowerSecondaryColor: 'bicolor' },
+      }),
+    ],
+    [
+      'un patrón que no existe (#363)',
+      JSON.stringify({
+        ...DRAFT,
+        version: 1,
+        values: { ...VALUES, flowerPattern: 'dotted' },
+      }),
+    ],
+    [
+      'un detalle de color que no es texto (#363)',
+      JSON.stringify({
+        ...DRAFT,
+        version: 1,
+        values: { ...VALUES, flowerColorDetail: 3 },
+      }),
+    ],
+    [
       'una especie incompleta',
       JSON.stringify({
         ...DRAFT,
@@ -123,6 +151,33 @@ describe('borrador del registro', () => {
     window.localStorage.setItem(plantDraftKey('user_a'), raw)
     expect(readPlantDraft('user_a', NOW)).toBeNull()
     expect(window.localStorage.getItem(plantDraftKey('user_a'))).toBeNull()
+  })
+
+  it('un borrador anterior al #363 se recupera, con el resto del color sin definir', () => {
+    // Como lo guardaba la versión anterior: sin los cuatro campos nuevos.
+    const before: Partial<PlantFormValues> = {
+      ...VALUES,
+      flowerColor: 'bicolor',
+    }
+    delete before.flowerSecondaryColor
+    delete before.flowerLipColor
+    delete before.flowerPattern
+    delete before.flowerColorDetail
+    window.localStorage.setItem(
+      plantDraftKey('user_a'),
+      JSON.stringify({
+        version: PLANT_DRAFT_VERSION,
+        drafts: [{ ...DRAFT, values: before }],
+      }),
+    )
+    expect(readPlantDraft('user_a', NOW)?.values).toEqual({
+      ...VALUES,
+      flowerColor: 'bicolor',
+      flowerSecondaryColor: null,
+      flowerLipColor: null,
+      flowerPattern: null,
+      flowerColorDetail: '',
+    })
   })
 
   it('lee el formato de un solo borrador (versión 1, anterior al #296) y la siguiente escritura lo pasa a la lista', () => {

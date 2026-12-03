@@ -130,17 +130,51 @@ describe('plantFormReducer', () => {
     expect(state).toMatchObject({ otherGenusOpen: false, genus: CATT })
   })
 
-  it('el color de flor se elige y, tocándolo otra vez, se quita', () => {
+  it('cada color de la flor cambia su campo y «Sin definir» lo quita (#363)', () => {
     let state = plantFormReducer(filled(), {
-      type: 'flowerColorToggled',
+      type: 'flowerColorChanged',
+      field: 'flowerColor',
       flowerColor: 'pink',
     })
-    expect(state.flowerColor).toBe('pink')
     state = plantFormReducer(state, {
-      type: 'flowerColorToggled',
-      flowerColor: 'pink',
+      type: 'flowerColorChanged',
+      field: 'flowerSecondaryColor',
+      flowerColor: 'orange',
     })
-    expect(state.flowerColor).toBeNull()
+    state = plantFormReducer(state, {
+      type: 'flowerColorChanged',
+      field: 'flowerLipColor',
+      flowerColor: 'purple',
+    })
+    state = plantFormReducer(state, {
+      type: 'flowerPatternChanged',
+      flowerPattern: 'spotted',
+    })
+    state = plantFormReducer(state, {
+      type: 'flowerColorDetailChanged',
+      flowerColorDetail: 'Manchas',
+    })
+    expect(state).toMatchObject({
+      flowerColor: 'pink',
+      flowerSecondaryColor: 'orange',
+      flowerLipColor: 'purple',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Manchas',
+    })
+    state = plantFormReducer(state, {
+      type: 'flowerColorChanged',
+      field: 'flowerColor',
+      flowerColor: null,
+    })
+    state = plantFormReducer(state, {
+      type: 'flowerPatternChanged',
+      flowerPattern: null,
+    })
+    expect(state).toMatchObject({
+      flowerColor: null,
+      flowerSecondaryColor: 'orange',
+      flowerPattern: null,
+    })
   })
 
   it('los textos opcionales cambian cada uno su campo', () => {
@@ -308,6 +342,48 @@ describe('toPlantInsert', () => {
       flower_color: 'yellow',
     })
   })
+
+  it('el color de la flor va entero, con el detalle limpio (#363)', () => {
+    expect(
+      toPlantInsert(
+        filled({
+          flowerColor: 'yellow',
+          flowerSecondaryColor: 'orange',
+          flowerLipColor: 'purple',
+          flowerPattern: 'spotted',
+          flowerColorDetail: '  Manchas \n marrón   rojizas ',
+        }),
+        'id-4',
+      ),
+    ).toMatchObject({
+      flower_color: 'yellow',
+      flower_secondary_color: 'orange',
+      flower_lip_color: 'purple',
+      flower_pattern: 'spotted',
+      flower_color_detail: 'Manchas marrón rojizas',
+    })
+  })
+
+  it('sin tocar el color no se envía ninguna de sus columnas (#363)', () => {
+    const insert = toPlantInsert(filled({ flowerColorDetail: '   ' }), 'id-5')
+    for (const column of [
+      'flower_color',
+      'flower_secondary_color',
+      'flower_lip_color',
+      'flower_pattern',
+      'flower_color_detail',
+    ]) {
+      expect(insert).not.toHaveProperty(column)
+    }
+  })
+
+  it('un detalle de más de 120 caracteres se corta (llega de un borrador) (#363)', () => {
+    const insert = toPlantInsert(
+      filled({ flowerColorDetail: `${'a'.repeat(119)} bcd` }),
+      'id-6',
+    )
+    expect(insert.flower_color_detail).toBe('a'.repeat(119))
+  })
 })
 
 describe('isPendingName e isPlantFormDirty', () => {
@@ -334,6 +410,15 @@ describe('isPendingName e isPlantFormDirty', () => {
     )
     expect(
       isPlantFormDirty({ ...initial, flowerColor: 'white' }, initial),
+    ).toBe(true)
+    expect(
+      isPlantFormDirty({ ...initial, flowerPattern: 'striped' }, initial),
+    ).toBe(true)
+    expect(
+      isPlantFormDirty({ ...initial, flowerColorDetail: ' ' }, initial),
+    ).toBe(false)
+    expect(
+      isPlantFormDirty({ ...initial, flowerColorDetail: 'Rayas' }, initial),
     ).toBe(true)
   })
 })
@@ -364,6 +449,10 @@ describe('edición (#16)', () => {
       location: '',
       nickname: 'La blanca',
       flowerColor: 'white',
+      flowerSecondaryColor: null,
+      flowerLipColor: null,
+      flowerPattern: null,
+      flowerColorDetail: '',
       photoInBloom: true,
     })
     const pending = plant({
@@ -401,6 +490,56 @@ describe('edición (#16)', () => {
         initial,
       ),
     ).toEqual({ origin: 'Vivero Sol', flower_color: null })
+  })
+
+  it('el color de la flor se precarga y se cambia o se quita (#363)', () => {
+    const colored = plant({
+      flowerColor: 'yellow',
+      flowerSecondaryColor: 'orange',
+      flowerLipColor: 'purple',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Manchas marrón rojizas',
+    })
+    const initial = plantFormValuesFrom(colored)
+    expect(initial).toMatchObject({
+      flowerColor: 'yellow',
+      flowerSecondaryColor: 'orange',
+      flowerLipColor: 'purple',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Manchas marrón rojizas',
+    })
+    expect(
+      plantPatch(
+        {
+          ...initial,
+          flowerColor: null,
+          flowerLipColor: 'red',
+          flowerPattern: null,
+          flowerColorDetail: '  ',
+        },
+        initial,
+      ),
+    ).toEqual({
+      flower_color: null,
+      flower_lip_color: 'red',
+      flower_pattern: null,
+      flower_color_detail: null,
+    })
+    // Solo espacios de más en el detalle: se guardaría igual, no hay cambio.
+    expect(
+      plantPatch(
+        { ...initial, flowerColorDetail: ' Manchas  marrón rojizas ' },
+        initial,
+      ),
+    ).toEqual({})
+  })
+
+  it('bicolor se conserva si no se toca (#363)', () => {
+    const initial = plantFormValuesFrom(plant({ flowerColor: 'bicolor' }))
+    expect(initial.flowerColor).toBe('bicolor')
+    expect(
+      plantPatch({ ...initial, nickname: 'La dos tonos' }, initial),
+    ).toEqual({ nickname: 'La dos tonos' })
   })
 
   it('cambiar el nombre a uno libre quita la especie y conserva género y tipo', () => {

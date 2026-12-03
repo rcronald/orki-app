@@ -1,3 +1,5 @@
+import { cleanFlowerColorDetail } from '../collection/flower-color.ts'
+import type { FlowerPattern } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import type {
   FlowerColor,
@@ -72,8 +74,20 @@ export interface PlantFormValues {
   location: string
   /** "Más detalles": apodo o etiqueta ('' si no hay). */
   nickname: string
-  /** "Más detalles": color de la flor; null si no se indica. */
+  /**
+   * "Más detalles", bloque «Color de la flor» (#363): el principal; null si
+   * no se indica. Bicolor solo llega de una planta o un borrador anteriores
+   * al #361: ya no se ofrece, pero se conserva si no se cambia.
+   */
   flowerColor: FlowerColor | null
+  /** Color secundario; null si no se indica. */
+  flowerSecondaryColor: FlowerColor | null
+  /** Color del labelo; null si no se indica. */
+  flowerLipColor: FlowerColor | null
+  /** Patrón; null si no se indica. */
+  flowerPattern: FlowerPattern | null
+  /** Detalle de color, tal como está escrito ('' si no hay). */
+  flowerColorDetail: string
   /**
    * Si la foto principal es en floración. Sin foto no tiene sentido: la
    * casilla llega con la foto (#87); hasta entonces es siempre false. No va
@@ -87,6 +101,10 @@ export type PlantFormField =
 
 /** Campos de texto opcionales con tope de PLANT_TEXT_MAX_LENGTH. */
 export type PlantOptionalTextField = 'origin' | 'location' | 'nickname'
+
+/** Los tres colores del bloque «Color de la flor». */
+export type FlowerColorField =
+  'flowerColor' | 'flowerSecondaryColor' | 'flowerLipColor'
 
 export type PlantFormErrors = Partial<Record<PlantFormField, string>>
 
@@ -117,8 +135,15 @@ export type PlantFormAction =
   | { type: 'typeSelected'; plantType: PlantType }
   | { type: 'acquiredOnChanged'; acquiredOn: string }
   | { type: 'textChanged'; field: PlantOptionalTextField; value: string }
-  /** Elegir el color ya elegido lo quita: el campo es opcional. */
-  | { type: 'flowerColorToggled'; flowerColor: FlowerColor }
+  /** Elegir un color del bloque «Color de la flor»; null es «Sin definir». */
+  | {
+      type: 'flowerColorChanged'
+      field: FlowerColorField
+      flowerColor: FlowerColor | null
+    }
+  /** Elegir el patrón; null es «Sin definir». */
+  | { type: 'flowerPatternChanged'; flowerPattern: FlowerPattern | null }
+  | { type: 'flowerColorDetailChanged'; flowerColorDetail: string }
   | { type: 'photoInBloomChanged'; photoInBloom: boolean }
   /** Sustituye todo el estado; por ejemplo, al descartar el borrador (#86). */
   | { type: 'restored'; values: PlantFormValues }
@@ -136,6 +161,10 @@ export function initialPlantFormValues(today: string): PlantFormValues {
     location: '',
     nickname: '',
     flowerColor: null,
+    flowerSecondaryColor: null,
+    flowerLipColor: null,
+    flowerPattern: null,
+    flowerColorDetail: '',
     photoInBloom: false,
   }
 }
@@ -188,12 +217,12 @@ export function plantFormReducer(
       return { ...state, acquiredOn: action.acquiredOn }
     case 'textChanged':
       return { ...state, [action.field]: action.value }
-    case 'flowerColorToggled':
-      return {
-        ...state,
-        flowerColor:
-          state.flowerColor === action.flowerColor ? null : action.flowerColor,
-      }
+    case 'flowerColorChanged':
+      return { ...state, [action.field]: action.flowerColor }
+    case 'flowerPatternChanged':
+      return { ...state, flowerPattern: action.flowerPattern }
+    case 'flowerColorDetailChanged':
+      return { ...state, flowerColorDetail: action.flowerColorDetail }
     case 'photoInBloomChanged':
       return { ...state, photoInBloom: action.photoInBloom }
     case 'restored':
@@ -228,6 +257,24 @@ export function isPendingName(values: PlantFormValues): boolean {
   return values.species === null && normalizePlantName(values.name) !== ''
 }
 
+/** Si el bloque «Color de la flor» tiene algún valor. */
+export function hasFlowerColorValues(values: PlantFormValues): boolean {
+  return values.flowerColor !== null || hasFlowerColorDetails(values)
+}
+
+/**
+ * Si los «Detalles opcionales» del color (secundario, labelo, patrón y
+ * detalle) tienen algún valor: con alguno, la sección se abre al empezar.
+ */
+export function hasFlowerColorDetails(values: PlantFormValues): boolean {
+  return (
+    values.flowerSecondaryColor !== null ||
+    values.flowerLipColor !== null ||
+    values.flowerPattern !== null ||
+    values.flowerColorDetail.trim() !== ''
+  )
+}
+
 /** Si hay algo que se perdería al salir sin guardar. */
 export function isPlantFormDirty(
   values: PlantFormValues,
@@ -242,7 +289,7 @@ export function isPlantFormDirty(
     values.origin.trim() !== '' ||
     values.location.trim() !== '' ||
     values.nickname.trim() !== '' ||
-    values.flowerColor !== null ||
+    hasFlowerColorValues(values) ||
     values.photoInBloom
   )
 }
@@ -301,7 +348,15 @@ export type NewPlantInsert = Required<
 > &
   Pick<
     PlantInsert,
-    'species_id' | 'origin' | 'location' | 'nickname' | 'flower_color'
+    | 'species_id'
+    | 'origin'
+    | 'location'
+    | 'nickname'
+    | 'flower_color'
+    | 'flower_secondary_color'
+    | 'flower_lip_color'
+    | 'flower_pattern'
+    | 'flower_color_detail'
   >
 
 /**
@@ -312,7 +367,8 @@ export type NewPlantInsert = Required<
  * con los de la especie; se envían igual porque las columnas son obligatorias.
  *
  * Los opcionales solo van si tienen valor (sin espacios sobrantes): vacíos,
- * la base los deja en null, que es "sin dato".
+ * la base los deja en null, que es "sin dato". Así una planta registrada sin
+ * tocar el color se envía igual que antes del #363.
  *
  * "En floración" no va (#186): es de la foto principal y se guarda en su
  * fila de plant_photos al subirla (PlantForm, runPhotoPhase). La app no
@@ -341,6 +397,19 @@ export function toPlantInsert(
   const nickname = normalizePlantName(values.nickname)
   if (nickname !== '') insert.nickname = nickname
   if (values.flowerColor !== null) insert.flower_color = values.flowerColor
+  if (values.flowerSecondaryColor !== null) {
+    insert.flower_secondary_color = values.flowerSecondaryColor
+  }
+  if (values.flowerLipColor !== null) {
+    insert.flower_lip_color = values.flowerLipColor
+  }
+  if (values.flowerPattern !== null) {
+    insert.flower_pattern = values.flowerPattern
+  }
+  const flowerColorDetail = cleanFlowerColorDetail(values.flowerColorDetail)
+  if (flowerColorDetail !== null) {
+    insert.flower_color_detail = flowerColorDetail
+  }
   return insert
 }
 
@@ -372,6 +441,10 @@ export function plantFormValuesFrom(plant: CollectionPlant): PlantFormValues {
     location: plant.location ?? '',
     nickname: plant.nickname ?? '',
     flowerColor: plant.flowerColor,
+    flowerSecondaryColor: plant.flowerSecondaryColor,
+    flowerLipColor: plant.flowerLipColor,
+    flowerPattern: plant.flowerPattern,
+    flowerColorDetail: plant.flowerColorDetail ?? '',
     photoInBloom: plant.photoInBloom,
   }
 }
@@ -398,6 +471,10 @@ export type PlantPatch = Partial<
     | 'location'
     | 'nickname'
     | 'flower_color'
+    | 'flower_secondary_color'
+    | 'flower_lip_color'
+    | 'flower_pattern'
+    | 'flower_color_detail'
   >
 >
 
@@ -422,6 +499,10 @@ function toPlantColumns(
     location: optional(values.location),
     nickname: optional(values.nickname),
     flower_color: values.flowerColor,
+    flower_secondary_color: values.flowerSecondaryColor,
+    flower_lip_color: values.flowerLipColor,
+    flower_pattern: values.flowerPattern,
+    flower_color_detail: cleanFlowerColorDetail(values.flowerColorDetail),
   }
 }
 
@@ -435,6 +516,10 @@ const PATCH_COLUMNS: readonly PlantPatchColumn[] = [
   'location',
   'nickname',
   'flower_color',
+  'flower_secondary_color',
+  'flower_lip_color',
+  'flower_pattern',
+  'flower_color_detail',
 ]
 
 /**

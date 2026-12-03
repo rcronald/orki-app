@@ -324,6 +324,49 @@ describe('formato de la copia', () => {
     expect(await keysRaw(name)).toEqual(['user_a'])
   })
 
+  it('guarda el color de la flor entero (#363) y lo lee igual', async () => {
+    const storage = createIndexedDbCopyStorage(freshDbName())
+    const colored = plant({
+      flowerColor: 'yellow',
+      flowerSecondaryColor: 'orange',
+      flowerLipColor: 'purple',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Manchas marrón rojizas',
+    })
+    await storage.write(copyFor('user_a', { plants: [colored] }))
+    const copy = await storage.read('user_a')
+    expect(copy?.plants).toEqual([colored])
+  })
+
+  it('una copia anterior al #363 se conserva, con el resto del color en null', async () => {
+    const name = freshDbName()
+    const saved = plant({ flowerColor: 'bicolor' })
+    const old = toStoredCopy(copyFor('user_a', { plants: [saved] }))
+    // Como la guardaba la app antes del #363: solo el color principal.
+    const legacy = {
+      ...old,
+      plants: old.plants.map((stored) => {
+        const copy: Partial<typeof stored> = { ...stored }
+        delete copy.flowerSecondaryColor
+        delete copy.flowerLipColor
+        delete copy.flowerPattern
+        delete copy.flowerColorDetail
+        return copy
+      }),
+    }
+    await putRaw(name, legacy)
+
+    const copy = await createIndexedDbCopyStorage(name).read('user_a')
+    expect(copy?.plants).toEqual([saved])
+    expect(copy?.plants[0]).toMatchObject({
+      flowerColor: 'bicolor',
+      flowerSecondaryColor: null,
+      flowerLipColor: null,
+      flowerPattern: null,
+      flowerColorDetail: null,
+    })
+  })
+
   it('una copia sin extras se guarda con listas vacías', () => {
     const stored = toStoredCopy(copyFor('user_a', { extras: {} }))
     expect(stored.speciesNames).toEqual([])

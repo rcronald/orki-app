@@ -287,6 +287,10 @@ function isOnlyLinked(
         'location',
         'nickname',
         'flowerColor',
+        'flowerSecondaryColor',
+        'flowerLipColor',
+        'flowerPattern',
+        'flowerColorDetail',
         'photoInBloom',
       ] as const
     ).every(same)

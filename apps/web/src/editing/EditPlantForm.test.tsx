@@ -32,7 +32,10 @@ vi.mock('../photos/load.ts', () => ({
 const PLANT_ID = '6f1c2a4e-8b3d-4e5f-9a7b-0c1d2e3f4a5b'
 const GENUS = { id: 'genero-cattleya', name: 'Cattleya', details: null }
 
-function cattleya(notes: string | null = null): CollectionPlant {
+function cattleya(
+  notes: string | null = null,
+  overrides: Partial<CollectionPlant> = {},
+): CollectionPlant {
   return plant({
     code: 'CAT-002',
     notes,
@@ -51,13 +54,18 @@ function cattleya(notes: string | null = null): CollectionPlant {
     flowerColor: null,
     photoPath: null,
     thumbnailPath: null,
+    ...overrides,
   })
 }
 
-function setup(photoCount: number, notes: string | null = null) {
+function setup(
+  photoCount: number,
+  notes: string | null = null,
+  overrides: Partial<CollectionPlant> = {},
+) {
   const rows = createMemoryPlantPhotoRows()
   const storage = createMemoryPhotoStorage()
-  const current = cattleya(notes)
+  const current = cattleya(notes, overrides)
   rows.plants.set(PLANT_ID, { ...current, userId: USER_ID })
   for (let position = 0; position < photoCount; position += 1) {
     const id = `foto-${String(position)}`
@@ -236,6 +244,78 @@ describe('EditPlantForm', () => {
     expect(notes).toHaveAccessibleDescription(
       'Lo que quieras recordar de esta planta. 22 de 2000 caracteres',
     )
+  })
+
+  it('muestra el color guardado (#363) y se puede cambiar o volver a «Sin definir»', async () => {
+    const { user, updatePlant, onSaved } = setup(0, null, {
+      flowerColor: 'yellow',
+      flowerSecondaryColor: 'orange',
+      flowerLipColor: 'purple',
+      flowerPattern: 'spotted',
+      flowerColorDetail: 'Manchas marrón rojizas',
+    })
+    await loaded(0)
+    expect(screen.getByRole('radio', { name: 'Amarillo' })).toBeChecked()
+    // Con detalles guardados, la sección se abre sola.
+    expect(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('combobox', { name: 'Color secundario' }),
+    ).toHaveValue('orange')
+    expect(
+      screen.getByRole('combobox', { name: 'Color del labelo' }),
+    ).toHaveValue('purple')
+    expect(screen.getByRole('combobox', { name: 'Patrón' })).toHaveValue(
+      'spotted',
+    )
+    expect(
+      screen.getByRole('textbox', { name: 'Detalle de color' }),
+    ).toHaveValue('Manchas marrón rojizas')
+    expect(screen.getByText('Así se verá:')).toHaveTextContent(
+      'Así se verá: Amarillo con naranja, labelo púrpura, manchado. Manchas marrón rojizas',
+    )
+    await expectNoAxeViolations()
+
+    await user.click(screen.getByRole('radio', { name: 'Sin definir' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Patrón' }),
+      'Sin definir',
+    )
+    await user.click(submit())
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(updatePlant).toHaveBeenCalledWith(PLANT_ID, {
+      flower_color: null,
+      flower_pattern: null,
+    })
+  })
+
+  it('una planta con bicolor lo ve elegido y lo conserva si no se cambia (#363)', async () => {
+    const { user, updatePlant, onSaved } = setup(0, null, {
+      flowerColor: 'bicolor',
+    })
+    await loaded(0)
+    expect(screen.getByRole('radio', { name: 'Bicolor' })).toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Detalles opcionales' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    await user.type(
+      screen.getByRole('combobox', { name: 'Ubicación' }),
+      ' alto',
+    )
+    await user.click(submit())
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(updatePlant).toHaveBeenCalledWith(PLANT_ID, {
+      location: 'Invernadero alto',
+    })
+  })
+
+  it('una planta sin color no muestra bicolor ni resumen (#363)', async () => {
+    setup(0)
+    await loaded(0)
+    expect(screen.getByRole('radio', { name: 'Sin definir' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'Bicolor' })).toBeNull()
+    expect(screen.queryByText('Así se verá:')).toBeNull()
   })
 
   it('sin cambios, «Guardar cambios» sale sin escribir nada', async () => {
