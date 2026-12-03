@@ -8,6 +8,7 @@ import {
 } from 'react'
 import type { CollectionPlant } from '../collection/model.ts'
 import { Button } from '../components/ui/Button.tsx'
+import { CHOICE_CARD_CLASSES } from '../components/ui/choice-card.ts'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
@@ -64,8 +65,7 @@ const BLOOM_OPTIONS: readonly { value: Bloom; label: string }[] = [
 ]
 
 /** Opción de un grupo de opción única con aspecto de tarjeta (radio nativo oculto). */
-const CHOICE_CLASSES =
-  'group flex cursor-pointer items-center rounded-md border-[1.5px] border-neutral-200 bg-neutral-0 text-md text-neutral-900 has-[:checked]:border-secondary-strong has-[:focus-visible]:outline-[2px] has-[:focus-visible]:outline-offset-[2px] has-[:focus-visible]:outline-secondary has-[:focus-visible]:outline-solid has-[:disabled]:cursor-not-allowed'
+const CHOICE_CLASSES = CHOICE_CARD_CLASSES
 
 /**
  * «Nuevo registro de bitácora» (#267, maqueta del #263): diálogo modal en

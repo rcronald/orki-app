@@ -132,12 +132,45 @@ describe('lectura de la colección desde Supabase', () => {
         location: 'Ventana de la sala',
         nickname: 'La blanca',
         flowerColor: 'white',
+        flowerSecondaryColor: 'pink',
+        flowerLipColor: 'yellow',
+        flowerPattern: 'spotted',
+        flowerColorDetail: 'Manchas rosadas',
         photoInBloom: true,
         photoPath: 'user_prueba/planta-1.webp',
         thumbnailPath: 'user_prueba/planta-1-mini.webp',
         photoCount: 1,
         code: 'PHA-001',
         notes: null,
+      },
+    ])
+  })
+
+  it('pide el resto del color de la flor (#363); sin él, o con un patrón desconocido, null', async () => {
+    expect(COLLECTION_PLANT_SELECT.split(', ')).toEqual(
+      expect.arrayContaining([
+        'flower_color',
+        'flower_secondary_color',
+        'flower_lip_color',
+        'flower_pattern',
+        'flower_color_detail',
+      ]),
+    )
+    table = [
+      plantRow({
+        id: 'p1',
+        flower_secondary_color: undefined,
+        flower_lip_color: undefined,
+        flower_pattern: 'dotted',
+        flower_color_detail: '  ',
+      }),
+    ]
+    expect(await load()).toMatchObject([
+      {
+        flowerSecondaryColor: null,
+        flowerLipColor: null,
+        flowerPattern: null,
+        flowerColorDetail: null,
       },
     ])
   })

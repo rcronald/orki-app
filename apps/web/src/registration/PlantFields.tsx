@@ -5,13 +5,14 @@ import { Collapsible } from '../components/ui/Collapsible.tsx'
 import { FormPair } from '../components/ui/FormLayout.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import { TextField } from '../components/ui/TextField.tsx'
-import type { FlowerColor, PlantType } from '../lib/database.ts'
+import type { PlantType } from '../lib/database.ts'
 import {
   ChoiceField,
   FORM_CHIP_CLASSES,
   LOCKED_CHIP_CLASSES,
 } from './ChoiceField.tsx'
 import { PLACE_FIELDS, type PlaceField } from './field-order.ts'
+import { FlowerColorBlock } from './FlowerColorBlock.tsx'
 import {
   PLANT_TEXT_MAX_LENGTH,
   type PlantFormAction,
@@ -19,12 +20,7 @@ import {
   type PlantFormValues,
 } from './form-state.ts'
 import { OriginField } from './OriginField.tsx'
-import {
-  FLOWER_COLOR_CHOICES,
-  FLOWER_COLOR_LABEL,
-  PLANT_FORM_TEXT,
-  PLANT_TYPE_LABEL,
-} from './texts.ts'
+import { PLANT_FORM_TEXT, PLANT_TYPE_LABEL } from './texts.ts'
 
 // Campos de la planta que el registro (PlantForm) y la edición
 // (EditPlantForm) pintan igual. Dónde va cada uno lo dice field-order.ts.
@@ -143,34 +139,6 @@ function NicknameField({
   )
 }
 
-/** El color de la flor: un chip por color, que se elige o se quita. */
-function FlowerColorField({
-  value,
-  dispatch,
-}: {
-  value: FlowerColor | null
-  dispatch: Dispatch<PlantFormAction>
-}) {
-  return (
-    <ChoiceField label={PLANT_FORM_TEXT.flowerColorLabel}>
-      {() =>
-        FLOWER_COLOR_CHOICES.map((flowerColor) => (
-          <Chip
-            key={flowerColor}
-            className={FORM_CHIP_CLASSES}
-            selected={value === flowerColor}
-            onClick={() =>
-              dispatch({ type: 'flowerColorToggled', flowerColor })
-            }
-          >
-            {FLOWER_COLOR_LABEL[flowerColor]}
-          </Chip>
-        ))
-      }
-    </ChoiceField>
-  )
-}
-
 /** Referencias de los campos que pintan DateAndPlaceRow y PlantDetailsSection. */
 export interface PlaceFieldRefs {
   dateRef: Ref<HTMLInputElement>
@@ -233,7 +201,7 @@ export function DateAndPlaceRow({
 
 /**
  * «Más detalles (opcional)», plegable: el campo de lugar que no va a la vista
- * (PLACE_FIELDS.inDetails), el apodo, el color de la flor y, al final,
+ * (PLACE_FIELDS.inDetails), el apodo, el bloque «Color de la flor» y, al final,
  * `children` (lo propio de cada formulario).
  */
 export function PlantDetailsSection({
@@ -272,10 +240,7 @@ export function PlantDetailsSection({
             dispatch={props.dispatch}
             inputRef={props.refs.nicknameRef}
           />
-          <FlowerColorField
-            value={props.values.flowerColor}
-            dispatch={props.dispatch}
-          />
+          <FlowerColorBlock values={props.values} dispatch={props.dispatch} />
           {children}
         </div>
       </Collapsible>

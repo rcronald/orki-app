@@ -3,6 +3,9 @@ import type {
   CollectionPlant,
   CollectionPlantRow,
 } from '../collection/model.ts'
+import { enumValues, type FlowerColor } from '../lib/database.ts'
+
+const FLOWER_COLORS: readonly unknown[] = enumValues.flower_color
 
 // PostgREST y Storage en memoria para las pantallas que editan una planta
 // (#16): las filas de plants, la búsqueda de especies, los géneros de acceso
@@ -78,6 +81,10 @@ export function rowOf(plant: CollectionPlant): CollectionPlantRow {
     location: plant.location,
     nickname: plant.nickname,
     flower_color: plant.flowerColor,
+    flower_secondary_color: plant.flowerSecondaryColor,
+    flower_lip_color: plant.flowerLipColor,
+    flower_pattern: plant.flowerPattern,
+    flower_color_detail: plant.flowerColorDetail,
     plant_photos:
       plant.photoPath !== null && plant.thumbnailPath !== null
         ? [
@@ -450,17 +457,20 @@ function applyPatch(
   if ('location' in body) next.location = text('location')
   if ('nickname' in body) next.nickname = text('nickname')
   if ('notes' in body) next.notes = text('notes')
-  if ('flower_color' in body) {
-    const color = body.flower_color
-    next.flower_color =
-      color === 'white' ||
-      color === 'pink' ||
-      color === 'purple' ||
-      color === 'yellow' ||
-      color === 'orange' ||
-      color === 'bicolor'
-        ? color
-        : null
+  const color = (key: string) => {
+    const value = body[key]
+    return FLOWER_COLORS.includes(value) ? (value as FlowerColor) : null
+  }
+  if ('flower_color' in body) next.flower_color = color('flower_color')
+  if ('flower_secondary_color' in body) {
+    next.flower_secondary_color = color('flower_secondary_color')
+  }
+  if ('flower_lip_color' in body) {
+    next.flower_lip_color = color('flower_lip_color')
+  }
+  if ('flower_pattern' in body) next.flower_pattern = text('flower_pattern')
+  if ('flower_color_detail' in body) {
+    next.flower_color_detail = text('flower_color_detail')
   }
   if ('status' in body) {
     const status = body.status

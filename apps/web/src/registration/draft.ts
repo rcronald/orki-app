@@ -1,3 +1,4 @@
+import { FLOWER_COLOR_CHOICES, isFlowerPattern } from '../collection/labels.ts'
 import {
   enumValues,
   type FlowerColor,
@@ -43,7 +44,10 @@ export const PLANT_DRAFT_KEY_PREFIX = 'orki:registro:borrador:'
 
 /**
  * Versión del formato guardado: la 2 es una lista de borradores (#296); la 1,
- * un solo borrador. Si cambia PlantFormValues, se sube.
+ * un solo borrador. Si cambia PlantFormValues de forma que un borrador
+ * anterior ya no se entienda, se sube. Los campos que se añaden con un valor
+ * por defecto no la suben: el resto del color de la flor (#363) falta en los
+ * borradores anteriores y se lee como «Sin definir».
  */
 export const PLANT_DRAFT_VERSION = 2
 
@@ -232,6 +236,27 @@ function isString(value: unknown): value is string {
 const PLANT_TYPES: readonly string[] = enumValues.plant_type
 const SPECIES_TYPES: readonly string[] = enumValues.species_type
 const FLOWER_COLORS: readonly string[] = enumValues.flower_color
+/** El secundario y el labelo no admiten bicolor (#362). */
+const FLOWER_COLOR_DETAILS: readonly string[] = FLOWER_COLOR_CHOICES
+
+/**
+ * Un campo añadido al borrador después de la versión 2: `missing` si falta
+ * (borrador anterior), el valor si se entiende y undefined si no.
+ */
+function optionalField<T>(
+  value: unknown,
+  missing: T,
+  parse: (value: unknown) => T | undefined,
+): T | undefined {
+  return value === undefined ? missing : parse(value)
+}
+
+function flowerColorDetailOf(value: unknown): FlowerColor | null | undefined {
+  if (value === null) return null
+  return isString(value) && FLOWER_COLOR_DETAILS.includes(value)
+    ? (value as FlowerColor)
+    : undefined
+}
 
 function toGenus(value: unknown): FormGenus | null {
   if (!isObject(value) || !isString(value.id) || !isString(value.name)) {
@@ -275,6 +300,25 @@ function toValues(value: unknown): PlantFormValues | null {
     flowerColor,
     photoInBloom,
   } = value
+  // Del #363: faltan en los borradores anteriores.
+  const flowerSecondaryColor = optionalField(
+    value.flowerSecondaryColor,
+    null,
+    flowerColorDetailOf,
+  )
+  const flowerLipColor = optionalField(
+    value.flowerLipColor,
+    null,
+    flowerColorDetailOf,
+  )
+  const flowerPattern = optionalField(value.flowerPattern, null, (pattern) =>
+    pattern === null || isFlowerPattern(pattern) ? pattern : undefined,
+  )
+  const flowerColorDetail = optionalField(
+    value.flowerColorDetail,
+    '',
+    (detail) => (isString(detail) ? detail : undefined),
+  )
   if (
     !isString(name) ||
     !isString(acquiredOn) ||
@@ -285,7 +329,11 @@ function toValues(value: unknown): PlantFormValues | null {
     typeof photoInBloom !== 'boolean' ||
     (type !== null && !(isString(type) && PLANT_TYPES.includes(type))) ||
     (flowerColor !== null &&
-      !(isString(flowerColor) && FLOWER_COLORS.includes(flowerColor)))
+      !(isString(flowerColor) && FLOWER_COLORS.includes(flowerColor))) ||
+    flowerSecondaryColor === undefined ||
+    flowerLipColor === undefined ||
+    flowerPattern === undefined ||
+    flowerColorDetail === undefined
   ) {
     return null
   }
@@ -308,6 +356,10 @@ function toValues(value: unknown): PlantFormValues | null {
     location,
     nickname,
     flowerColor: flowerColor as FlowerColor | null,
+    flowerSecondaryColor,
+    flowerLipColor,
+    flowerPattern,
+    flowerColorDetail,
     photoInBloom,
   }
 }
