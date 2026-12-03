@@ -1,6 +1,8 @@
-import type { Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import type { Locator, Page } from '@playwright/test'
 import { ESPECIES, PLANTAS, USUARIO } from './soporte/datos.ts'
 import { expect, test } from './soporte/fixtures.ts'
+import type { SupabaseSimulado } from './soporte/supabase-simulado.ts'
 
 // Bloque «Color de la flor» del registro y la edición (#363): la cuadrícula
 // del color principal (radios ocultos dentro de su tarjeta), los detalles
@@ -223,3 +225,134 @@ test('editar el color: bicolor se ve elegido y se conserva; luego se cambia y se
     supabase.plantasDe(USUARIO).find((p) => p.id === PLANTAS.amabilis),
   ).toMatchObject({ flower_color: null })
 })
+
+// Dónde se ve el color (#364): la tarjeta, solo la muestra y el nombre del
+// principal; la vista previa y la ficha, el resumen entero; el CSV, las
+// cinco columnas.
+
+const RESUMEN =
+  'Amarillo con naranja, labelo púrpura, manchado. Manchas marrón rojizas'
+
+/** Phalaenopsis amabilis con el color entero. */
+function conColor(supabase: SupabaseSimulado) {
+  const planta = supabase.datos.plantas.find((p) => p.id === PLANTAS.amabilis)
+  if (!planta) throw new Error('falta la planta de prueba')
+  Object.assign(planta, {
+    flower_color: 'yellow',
+    flower_secondary_color: 'orange',
+    flower_lip_color: 'purple',
+    flower_pattern: 'spotted',
+    flower_color_detail: 'Manchas marrón rojizas',
+  })
+}
+
+/** El valor de un dato («dd») por su término, dentro de `zona`. */
+const dato = (zona: Locator, termino: string) =>
+  zona
+    .locator('dt', { hasText: termino })
+    .locator('xpath=following-sibling::dd[1]')
+
+test('la tarjeta, la vista previa y la ficha muestran el color de la flor', async ({
+  page,
+  supabase,
+  revisarAccesibilidad,
+}) => {
+  conColor(supabase)
+  await page.goto('/coleccion')
+
+  // Tarjeta: la muestra (decorativa) y el nombre del principal, en una sola
+  // línea de texto; nada de los detalles.
+  const tarjeta = page.getByRole('article', { name: 'Phalaenopsis amabilis' })
+  await tarjeta.scrollIntoViewIfNeeded()
+  const linea = tarjeta.locator('p').filter({ hasText: 'Amarillo' })
+  await expect(linea).toHaveText('Color de la flor: Amarillo')
+  const muestra = linea.locator('span[aria-hidden="true"]')
+  await expect(muestra).toHaveCSS('background-color', 'rgb(242, 194, 48)')
+  const caja = await linea.boundingBox()
+  expect(Math.round(caja?.height ?? 0)).toBeLessThanOrEqual(20)
+  await expect(tarjeta).not.toContainText(/naranja|manchado|Manchas/i)
+  await sinDesplazamientoHorizontal(page)
+  await revisarAccesibilidad('tarjeta con el color de la flor')
+
+  // Vista previa: el resumen entero.
+  await tarjeta
+    .getByRole('button', { name: 'Opciones de Phalaenopsis amabilis' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Ver detalle de especie' }).click()
+  const vistaPrevia = page.getByRole('dialog', { name: 'Detalle de especie' })
+  await expect(dato(vistaPrevia, 'Color de la flor')).toHaveText(RESUMEN)
+  await revisarAccesibilidad('vista previa con el color de la flor')
+  await vistaPrevia.getByRole('link', { name: 'Abrir ficha completa' }).click()
+
+  // Ficha: el mismo resumen, en «Datos de la planta».
+  const datos = page.getByRole('region', { name: 'Datos de la planta' })
+  await expect(dato(datos, 'Color de la flor')).toHaveText(RESUMEN)
+  await sinDesplazamientoHorizontal(page)
+  await revisarAccesibilidad('ficha con el color de la flor')
+})
+
+test('sin color principal, la tarjeta no muestra color y la ficha lee los detalles; sin ningún valor, nada', async ({
+  page,
+  supabase,
+}) => {
+  const planta = supabase.datos.plantas.find((p) => p.id === PLANTAS.amabilis)
+  if (!planta) throw new Error('falta la planta de prueba')
+  planta.flower_color = null
+  planta.flower_lip_color = 'purple'
+
+  await page.goto('/coleccion')
+  const tarjeta = page.getByRole('article', { name: 'Phalaenopsis amabilis' })
+  await expect(tarjeta).toBeVisible()
+  await expect(tarjeta).not.toContainText('Color de la flor')
+  await expect(tarjeta).not.toContainText('Púrpura')
+
+  await page.goto(`/coleccion/${PLANTAS.amabilis}`)
+  const datos = page.getByRole('region', { name: 'Datos de la planta' })
+  await expect(dato(datos, 'Color de la flor')).toHaveText('Labelo púrpura')
+
+  planta.flower_lip_color = null
+  await page.reload()
+  await expect(
+    page.getByRole('region', { name: 'Datos de la planta' }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'Datos de la planta' })
+      .locator('dt', { hasText: 'Color de la flor' }),
+  ).toHaveCount(0)
+})
+
+test(
+  'el CSV lleva el color de la flor entero: cuatro columnas más al final',
+  { tag: '@logica' },
+  async ({ page, supabase }) => {
+    // Como en cuenta.spec.ts: la descarga, no la hoja de compartir.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: undefined })
+    })
+    conColor(supabase)
+    await page.goto('/coleccion')
+    const [descarga] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Exportar a CSV' }).click(),
+    ])
+    const texto = (await readFile(await descarga.path())).toString('utf8')
+    const [cabecera, ...filas] = texto.replace(/^\uFEFF/, '').split('\r\n')
+    expect(cabecera?.split(',').slice(-4)).toEqual([
+      'Color secundario',
+      'Color del labelo',
+      'Patrón',
+      'Detalle de color',
+    ])
+    const fila = filas.find((linea) =>
+      linea.startsWith('Phalaenopsis amabilis'),
+    )
+    expect(fila?.split(',')[10]).toBe('Amarillo')
+    expect(fila?.split(',').slice(-4)).toEqual([
+      'Naranja',
+      'Púrpura',
+      'Manchado',
+      'Manchas marrón rojizas',
+    ])
+  },
+)

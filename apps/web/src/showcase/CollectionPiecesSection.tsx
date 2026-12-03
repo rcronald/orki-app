@@ -14,6 +14,7 @@ import { QueryAnswer } from '../components/ui/QueryAnswer.tsx'
 import { SearchField } from '../components/ui/SearchField.tsx'
 import { SegmentedControl } from '../components/ui/SegmentedControl.tsx'
 import { StatusBadge } from '../components/ui/StatusBadge.tsx'
+import { flowerColorSwatchStyle } from '../collection/flower-color.ts'
 import { PATHS } from '../routes/paths.ts'
 import samplePhoto from './foto-muestra.svg'
 import { Example, Section } from './layout.tsx'
@@ -163,7 +164,7 @@ export function CollectionPiecesSection() {
       </Example>
       <Example
         title="Tarjeta de ejemplar con borde (CollectionCard)"
-        description="Borde fino color-neutral-200 sobre color-neutral-0, sin sombra; foto 3:2, nombre en cursiva, apodo, insignia solo si aplica y ubicación con map-pin. Con más de una foto (photoCount), el número sobre la esquina de la foto (orki-count con el icono image), descrito como «3 fotos» para el lector. Bajo el nombre, el identificador (code, orki-card__meta), que el lector lee en la descripción. Con layout «list», la fila de la vista en lista."
+        description="Borde fino color-neutral-200 sobre color-neutral-0, sin sombra; foto 3:2, nombre en cursiva, apodo, insignia solo si aplica y ubicación con map-pin. Con más de una foto (photoCount), el número sobre la esquina de la foto (orki-count con el icono image), descrito como «3 fotos» para el lector. Bajo el nombre, el identificador (code, orki-card__meta), que el lector lee en la descripción. Con flowerColor, el color principal con su muestra (flowerColorSwatch, #364), decorativa: el nombre se lee como «Color de la flor: …». Con layout «list», la fila de la vista en lista."
       >
         <div className="grid grid-cols-2 gap-space-3 md:grid-cols-3">
           <CollectionCard
@@ -181,6 +182,8 @@ export function CollectionPiecesSection() {
             scientificName="Phalaenopsis bellina"
             code="PHA-001"
             nickname="La del balcón"
+            flowerColor="Crema"
+            flowerColorSwatch={flowerColorSwatchStyle('cream')}
             location="Terrario"
             photo={PHOTO}
             photoCount={3}

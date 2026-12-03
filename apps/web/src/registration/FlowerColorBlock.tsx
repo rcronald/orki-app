@@ -1,9 +1,8 @@
-import { useId, useState, type CSSProperties, type Dispatch } from 'react'
+import { useId, useState, type Dispatch } from 'react'
 import {
   FLOWER_COLOR_DETAIL_MAX_LENGTH,
-  FLOWER_COLOR_SWATCH,
-  FLOWER_COLOR_WITH_BORDER,
   flowerColorSummary,
+  flowerColorSwatchStyle,
 } from '../collection/flower-color.ts'
 import type { FlowerPattern } from '../collection/labels.ts'
 import { CHOICE_CARD_CLASSES } from '../components/ui/choice-card.ts'
@@ -41,20 +40,7 @@ import {
 //   (flowerColorSummary); sin ningún valor, no aparece.
 //
 // No añade CSS: utilidades que ya usa la app y el tono de cada muestra en
-// `style`, porque no está en el design system (FLOWER_COLOR_SWATCH).
-
-/** Fondo (y borde, si lo necesita) de la muestra de un color; null es «Sin definir». */
-function swatchStyle(color: FlowerColor | null): CSSProperties {
-  if (color === null) {
-    return { border: '1.5px dashed var(--color-neutral-700)' }
-  }
-  return {
-    background: FLOWER_COLOR_SWATCH[color],
-    ...(FLOWER_COLOR_WITH_BORDER.has(color) && {
-      border: '1px solid var(--color-neutral-700)',
-    }),
-  }
-}
+// `style`, porque no está en el design system (flowerColorSwatchStyle).
 
 /** La cuadrícula del color principal. */
 function MainColorGrid({
@@ -103,7 +89,7 @@ function MainColorGrid({
           <span
             aria-hidden="true"
             className="size-[20px] flex-none rounded-pill"
-            style={swatchStyle(color)}
+            style={flowerColorSwatchStyle(color)}
           />
           {color === null
             ? PLANT_FORM_TEXT.flowerColorNone

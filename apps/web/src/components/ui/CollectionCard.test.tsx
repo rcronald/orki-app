@@ -38,6 +38,35 @@ describe('CollectionCard', () => {
     await expectNoAxeViolations()
   })
 
+  it('color de la flor con su muestra (#364): decorativa, el nombre se lee con su rótulo', async () => {
+    render(
+      <main>
+        <CollectionCard
+          scientificName="Cattleya trianae"
+          flowerColor="Blanco"
+          flowerColorSwatch={{ background: '#ffffff' }}
+        />
+      </main>,
+    )
+    const line = screen.getByText('Blanco')
+    expect(line).toHaveTextContent('Color de la flor: Blanco')
+    const swatch = line.querySelector('span[aria-hidden="true"]')
+    expect(swatch).toHaveClass('size-[16px]', 'rounded-pill')
+    expect(swatch).toHaveStyle({ background: '#ffffff' })
+    // La muestra sustituye al icono de la flor: la línea no crece.
+    expect(line.querySelector('svg')).toBeNull()
+    await expectNoAxeViolations()
+  })
+
+  it('color de la flor sin muestra: el icono de la flor, como antes', () => {
+    render(
+      <CollectionCard scientificName="Cattleya trianae" flowerColor="Lila" />,
+    )
+    expect(screen.getByText('Lila').querySelector('svg')).toHaveClass(
+      'lucide-flower',
+    )
+  })
+
   it('sin foto, sin ubicación ni apodo: el marcador y solo el nombre', () => {
     render(<CollectionCard scientificName="Vanda coerulea" />)
 

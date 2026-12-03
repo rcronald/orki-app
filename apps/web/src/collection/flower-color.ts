@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { FlowerColor } from '../lib/database.ts'
 import {
   FLOWER_COLOR_LABEL,
@@ -42,6 +43,26 @@ export const FLOWER_COLOR_WITH_BORDER: ReadonlySet<FlowerColor> = new Set([
   'white',
   'cream',
 ])
+
+/**
+ * Estilo de la muestra redonda de un color (fondo y, si lo necesita, borde);
+ * null es «Sin definir», un círculo discontinuo. Va en `style` y no en el
+ * CSS: los tonos no son del design system. La muestra es decorativa
+ * (aria-hidden): el nombre del color va siempre al lado.
+ */
+export function flowerColorSwatchStyle(
+  color: FlowerColor | null,
+): CSSProperties {
+  if (color === null) {
+    return { border: '1.5px dashed var(--color-neutral-700)' }
+  }
+  return {
+    background: FLOWER_COLOR_SWATCH[color],
+    ...(FLOWER_COLOR_WITH_BORDER.has(color) && {
+      border: '1px solid var(--color-neutral-700)',
+    }),
+  }
+}
 
 /** Los cinco valores del color de la flor de una planta. */
 export interface FlowerColorValues {

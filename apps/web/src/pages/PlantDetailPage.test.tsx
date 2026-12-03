@@ -196,6 +196,46 @@ describe('PlantDetailPage', () => {
     expect(screen.queryByText(DETAIL_TEXT.genusDetails)).toBeNull()
   })
 
+  it('el color de la flor muestra el resumen completo (#364)', async () => {
+    await renderPlantRoutes({
+      entries: [`/coleccion/${AMABILIS.id}`],
+      plants: [
+        {
+          ...AMABILIS,
+          flowerColor: 'yellow',
+          flowerSecondaryColor: 'orange',
+          flowerLipColor: 'purple',
+          flowerPattern: 'spotted',
+          flowerColorDetail: 'Manchas marrón rojizas',
+        },
+      ],
+    })
+    await screen.findByRole('heading', { level: 1 })
+    expect(datum(DETAIL_TEXT.flowerColor)).toHaveTextContent(
+      'Amarillo con naranja, labelo púrpura, manchado. Manchas marrón rojizas',
+    )
+    await expectNoAxeViolations()
+  })
+
+  it('sin color principal, los detalles se leen igual; sin ningún valor, ni etiqueta ni hueco (#364)', async () => {
+    const view = await renderPlantRoutes({
+      entries: [`/coleccion/${PENDING.id}`],
+      plants: [{ ...PENDING, flowerLipColor: 'purple' }],
+    })
+    await screen.findByRole('heading', { level: 1 })
+    expect(datum(DETAIL_TEXT.flowerColor)).toHaveTextContent('Labelo púrpura')
+    view.unmount()
+
+    await renderPlantRoutes({
+      entries: [`/coleccion/${PENDING.id}`],
+      plants: [PENDING],
+    })
+    await screen.findByRole('heading', { level: 1 })
+    expect(
+      screen.queryByText(DETAIL_TEXT.flowerColor, { selector: 'dt' }),
+    ).toBeNull()
+  })
+
   it('sin especie enlazada, el detalle del género sí se ve', async () => {
     const details = 'Epífitas de flores vistosas y pseudobulbos marcados.'
     await renderPlantRoutes({

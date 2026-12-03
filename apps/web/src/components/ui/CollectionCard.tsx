@@ -2,6 +2,7 @@ import {
   useId,
   useRef,
   type ComponentPropsWithRef,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import sinFoto from '../../assets/sin-foto.svg?inline'
@@ -37,7 +38,13 @@ export type CollectionCardProps = Omit<
   characteristics?: string
   /** Notas del ejemplar: dos líneas, o una si hay características. */
   notes?: string
+  /** Nombre del color principal de la flor; sin él, ni fila ni hueco. */
   flowerColor?: string
+  /**
+   * Muestra del color (#364): el estilo de un círculo de 16 px que sustituye
+   * al icono de la flor, junto al nombre. Decorativa: el nombre va al lado.
+   */
+  flowerColorSwatch?: CSSProperties
   acquisitionDate?: { value: string; label: string }
   /**
    * Identificador del ejemplar («PHA-001», #292): una línea discreta bajo el
@@ -90,6 +97,7 @@ export function CollectionCard({
   characteristics,
   notes,
   flowerColor,
+  flowerColorSwatch,
   acquisitionDate,
   code,
   photo,
@@ -266,7 +274,15 @@ export function CollectionCard({
           <div className="mt-space-2 flex w-full grow flex-col border-t border-neutral-200 pt-space-2">
             {flowerColor && (
               <p className={`${DETAIL_CLASS} font-semibold`}>
-                <Icon name="flower" className="size-[16px] shrink-[0]" />
+                {flowerColorSwatch ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-[16px] shrink-[0] rounded-pill"
+                    style={flowerColorSwatch}
+                  />
+                ) : (
+                  <Icon name="flower" className="size-[16px] shrink-[0]" />
+                )}
                 <span className="sr-only">Color de la flor: </span>
                 {flowerColor}
               </p>

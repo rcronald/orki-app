@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { catalogSpeciesPath } from '../catalog/paths.ts'
-import { FLOWER_COLOR_LABEL, PLANT_STATUS_LABEL } from '../collection/labels.ts'
+import { flowerColorSummary } from '../collection/flower-color.ts'
+import { PLANT_STATUS_LABEL } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import { Icon } from '../components/ui/Icon.tsx'
 import { Panel } from '../components/ui/Panel.tsx'
@@ -141,7 +142,7 @@ function CatalogText({ label, children }: { label: string; children: string }) {
 /**
  * «Datos de la planta» (#265): como la maqueta, género, tipo y fecha de
  * adquisición, y además el nombre ingresado si difiere y el origen, la
- * ubicación, el apodo y el color de la flor cuando tienen valor (los que
+ * ubicación, el apodo y el color de la flor (su resumen, #364) cuando tienen valor (los que
  * faltan no se listan: no son obligatorios). Debajo, las características de
  * la especie y el detalle del género si los hay (#356; la vista previa de la
  * colección deja fuera el del género), el enlace a su especie en el catálogo
@@ -158,6 +159,9 @@ export function PlantData({
   /** Si muestra el detalle del género (#356); la vista previa, no. */
   withGenusDetails?: boolean
 }) {
+  // El color de la flor entero (#364), con el mismo texto que «Así se verá»
+  // del formulario; sin ningún valor, no hay fila.
+  const flowerColor = flowerColorSummary(plant)
   const links = [
     plant.species !== null && (
       <Link
@@ -204,10 +208,8 @@ export function PlantData({
         {plant.nickname !== null && (
           <Row label={DETAIL_TEXT.nickname}>{plant.nickname}</Row>
         )}
-        {plant.flowerColor !== null && (
-          <Row label={DETAIL_TEXT.flowerColor}>
-            {FLOWER_COLOR_LABEL[plant.flowerColor]}
-          </Row>
+        {flowerColor !== null && (
+          <Row label={DETAIL_TEXT.flowerColor}>{flowerColor}</Row>
         )}
       </dl>
       <CatalogTexts plant={plant} withGenus={withGenusDetails} />

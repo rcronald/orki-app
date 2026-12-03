@@ -11,7 +11,7 @@ import {
 } from './export-csv.ts'
 
 const HEADER =
-  'Nombre científico,Nombre ingresado,Género,Tipo,Estado,Validación,Fecha de adquisición,Origen,Ubicación,Apodo,Color de flor,Foto en floración,Fecha de registro,Número de fotos,Identificador,Notas'
+  'Nombre científico,Nombre ingresado,Género,Tipo,Estado,Validación,Fecha de adquisición,Origen,Ubicación,Apodo,Color de flor,Foto en floración,Fecha de registro,Número de fotos,Identificador,Notas,Color secundario,Color del labelo,Patrón,Detalle de color'
 
 // Filas del archivo sin la marca de orden de bytes ni la línea final vacía.
 function rows(csv: string): string[] {
@@ -40,9 +40,9 @@ describe('inventoryCsv', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff)
     expect(rows(csv)).toEqual([
       HEADER,
-      'Phalaenopsis amabilis,phalaenopsis amabilis,Phalaenopsis,Especie,Activa,Validada,2026-11-01,Vivero Los Andes,Ventana de la sala,La blanca,Blanco,Sí,2026-11-01,1,PHA-001,',
+      'Phalaenopsis amabilis,phalaenopsis amabilis,Phalaenopsis,Especie,Activa,Validada,2026-11-01,Vivero Los Andes,Ventana de la sala,La blanca,Blanco,Sí,2026-11-01,1,PHA-001,,,,,',
     ])
-    expect(CSV_COLUMNS).toHaveLength(16)
+    expect(CSV_COLUMNS).toHaveLength(20)
   })
 
   it('al codificarse en UTF-8 la marca son los bytes EF BB BF y las tildes, la ñ y el "×" se conservan', async () => {
@@ -77,7 +77,7 @@ describe('inventoryCsv', () => {
       createdAt: '2026-10-05T12:00:00+00:00',
     })
     expect(rows(inventoryCsv([pending]))[1]).toBe(
-      ',la naranja del mercado,Phalaenopsis,No sé,Activa,Por validar,2026-10-05,,,,,,2026-10-05,0,PHA-001,',
+      ',la naranja del mercado,Phalaenopsis,No sé,Activa,Por validar,2026-10-05,,,,,,2026-10-05,0,PHA-001,,,,,',
     )
   })
 
@@ -139,13 +139,41 @@ describe('inventoryCsv', () => {
     ])
     const [header, ...lines] = parseCsv(csv.slice(BOM.length))
     expect(header?.slice(0, 14)).toEqual(HEADER.split(',').slice(0, 14))
-    expect(header?.slice(-2)).toEqual(['Identificador', 'Notas'])
-    expect(lines.map((line) => line.slice(-2))).toEqual([
+    expect(header?.slice(14, 16)).toEqual(['Identificador', 'Notas'])
+    expect(lines.map((line) => line.slice(14, 16))).toEqual([
       ['CAT-012', 'Llegó sin flor.\nRiego cada 5 días, con agua "de lluvia".'],
       ['', ''],
       ['PHA-001', "'=1+1"],
     ])
-    expect(lines.every((line) => line.length === 16)).toBe(true)
+    expect(lines.every((line) => line.length === 20)).toBe(true)
+  })
+
+  it('el color de la flor (#364): las cuatro columnas nuevas al final, en español, sin mover las de antes', () => {
+    const csv = inventoryCsv([
+      plant({
+        displayName: 'A',
+        flowerColor: 'yellow',
+        flowerSecondaryColor: 'orange',
+        flowerLipColor: 'purple',
+        flowerPattern: 'picotee',
+        flowerColorDetail: 'Manchas marrón, rojizas',
+      }),
+      // Bicolor, de antes del #361, se sigue leyendo; sin detalles, vacías.
+      plant({ displayName: 'B', flowerColor: 'bicolor' }),
+    ])
+    const [header, ...lines] = parseCsv(csv.slice(BOM.length))
+    expect(header?.slice(0, 16)).toEqual(HEADER.split(',').slice(0, 16))
+    expect(header?.slice(-4)).toEqual([
+      'Color secundario',
+      'Color del labelo',
+      'Patrón',
+      'Detalle de color',
+    ])
+    expect(lines.map((line) => line[10])).toEqual(['Amarillo', 'Bicolor'])
+    expect(lines.map((line) => line.slice(-4))).toEqual([
+      ['Naranja', 'Púrpura', 'Borde contrastante', 'Manchas marrón, rojizas'],
+      ['', '', '', ''],
+    ])
   })
 
   it('ordena por género y por nombre, sin tener en cuenta el "×" ni las tildes', () => {
@@ -184,7 +212,7 @@ describe('inventoryCsv', () => {
     expect(row).toContain('"Vivero, Lima"')
     expect(row).toContain('"Sala\nventana norte"')
     expect(row).toContain('"La ""reina"", de casa"')
-    expect(parseCsv(csv.slice(BOM.length))[1]).toHaveLength(16)
+    expect(parseCsv(csv.slice(BOM.length))[1]).toHaveLength(20)
     expect(parseCsv(csv.slice(BOM.length))[1]?.[9]).toBe('La "reina", de casa')
   })
 

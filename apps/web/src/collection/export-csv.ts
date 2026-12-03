@@ -1,6 +1,8 @@
+import type { FlowerColor } from '../lib/database.ts'
 import { localDateString } from '../lib/localDate.ts'
 import {
   FLOWER_COLOR_LABEL,
+  FLOWER_PATTERN_LABEL,
   PLANT_STATUS_LABEL,
   PLANT_TYPE_LABEL,
   PLANT_VALIDATION_LABEL,
@@ -70,8 +72,7 @@ export const CSV_COLUMNS: readonly Column[] = [
   { header: 'Apodo', value: (plant) => text(plant.nickname) },
   {
     header: 'Color de flor',
-    value: (plant) =>
-      plant.flowerColor === null ? '' : FLOWER_COLOR_LABEL[plant.flowerColor],
+    value: (plant) => colorLabel(plant.flowerColor),
   },
   {
     // De la foto principal (plant_photos.in_bloom, #186); vacío si la planta
@@ -94,7 +95,32 @@ export const CSV_COLUMNS: readonly Column[] = [
   // dispositivo anterior al #265) o si no hay notas.
   { header: 'Identificador', value: (plant) => text(plant.code) },
   { header: 'Notas', value: (plant) => text(plant.notes) },
+  // #364: el resto del color de la flor, al final por lo mismo; el principal
+  // es «Color de flor». Los nombres en español y el detalle tal cual.
+  {
+    header: 'Color secundario',
+    value: (plant) => colorLabel(plant.flowerSecondaryColor),
+  },
+  {
+    header: 'Color del labelo',
+    value: (plant) => colorLabel(plant.flowerLipColor),
+  },
+  {
+    header: 'Patrón',
+    value: (plant) =>
+      plant.flowerPattern === null
+        ? ''
+        : FLOWER_PATTERN_LABEL[plant.flowerPattern],
+  },
+  {
+    header: 'Detalle de color',
+    value: (plant) => text(plant.flowerColorDetail),
+  },
 ]
+
+function colorLabel(color: FlowerColor | null): string {
+  return color === null ? '' : FLOWER_COLOR_LABEL[color]
+}
 
 // La fecha de alta es un instante con zona: se exporta el día que veía el
 // usuario en su dispositivo, como la de adquisición.
