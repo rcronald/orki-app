@@ -304,10 +304,72 @@ as $$
   where p.oid = funcion
 $$;
 
+-- Patrón de lectura pública de colecciones (#371, ver "Colecciones públicas" en
+-- supabase/README.md). Las funciones de este grupo están en una lista cerrada: la de
+-- pruebas.funciones_de_colecciones_publicas(). Una función que no está en la lista se juzga con
+-- el patrón del catálogo, así que no puede leer plants ni profiles aunque se llame parecido.
+-- Las de la lista cumplen lo mismo que las del catálogo (sql con cuerpo estándar, no volatile,
+-- search_path vacío) y pueden depender además de profiles, plants, plant_photos y
+-- plant_log_entries (lo que muestra una colección pública), de requesting_user_id() (para
+-- reconocer al dueño) y de collection_slug_problem() (la regla de la dirección). Que solo
+-- devuelvan filas de colecciones públicas y nunca el user_id no se ve en pg_depend: lo
+-- comprueban las pruebas de supabase/tests/colecciones_publicas.sql.
+create function pruebas.funciones_de_colecciones_publicas()
+returns text[]
+language sql
+immutable
+as $$
+  select array[
+    'check_collection_slug(text)',
+    'get_public_collector(text)',
+    'get_public_plant(text,uuid)',
+    'is_public_plant_photo(text)',
+    'list_public_collection(text,integer,integer)',
+    'list_public_collectors(integer,integer)'
+  ]
+$$;
+
+create function pruebas.incumple_lectura_publica_de_colecciones(funcion oid)
+returns text
+language sql
+stable
+as $$
+  select case
+    when l.lanname <> 'sql' or p.prosqlbody is null then 'no es sql con cuerpo estándar (begin atomic)'
+    when p.provolatile = 'v' then 'es volatile'
+    when not coalesce('search_path=""' = any (p.proconfig), false) then 'sin search_path vacío'
+    else (
+      select 'depende de ' || string_agg(distinct d.objeto, ', ' order by d.objeto)
+      from (
+        select pg_describe_object(dep.refclassid, dep.refobjid, 0) as objeto
+        from pg_depend dep
+        where dep.classid = 'pg_proc'::regclass
+          and dep.objid = p.oid
+          and (
+            (dep.refclassid = 'pg_class'::regclass
+             and dep.refobjid not in ('public.genera'::regclass, 'public.genus_abbreviations'::regclass,
+                                      'public.species'::regclass, 'public.species_names'::regclass,
+                                      'public.species_photos'::regclass, 'public.profiles'::regclass,
+                                      'public.plants'::regclass, 'public.plant_photos'::regclass,
+                                      'public.plant_log_entries'::regclass))
+            or (dep.refclassid = 'pg_proc'::regclass
+                and dep.refobjid not in ('public.normalize_search_text(text)'::regprocedure,
+                                         'public.requesting_user_id()'::regprocedure,
+                                         'public.collection_slug_problem(text)'::regprocedure))
+          )
+      ) d
+    )
+  end
+  from pg_proc p
+  join pg_language l on l.oid = p.prolang
+  where p.oid = funcion
+$$;
+
 -- Funciones security definer de public que la API expone sin seguir el patrón, con el motivo,
--- o "ninguna". anon solo puede ejecutar las de lectura pública del catálogo; authenticated, esas
--- y las que fijan un search_path vacío y llaman primero al guardián. Si una función con cuerpo
--- estándar que anon puede ejecutar incumple el patrón de lectura pública, el motivo lo dice.
+-- o "ninguna". anon solo puede ejecutar las de lectura pública del catálogo y las de la lista
+-- de colecciones públicas (cada una con su patrón); authenticated, esas y las que fijan un
+-- search_path vacío y llaman primero al guardián. Si una función con cuerpo estándar que anon
+-- puede ejecutar incumple el patrón de lectura pública, el motivo lo dice.
 create function pruebas.funciones_definer_expuestas()
 returns text
 language sql
@@ -318,7 +380,13 @@ as $$
     select p.oid::regprocedure::text as funcion, m.motivo
     from pg_proc p
     join pg_language l on l.oid = p.prolang
-    cross join lateral (select pruebas.incumple_lectura_publica(p.oid) as incumple) lp
+    cross join lateral (
+      select case
+        when p.oid::regprocedure::text = any (pruebas.funciones_de_colecciones_publicas())
+          then pruebas.incumple_lectura_publica_de_colecciones(p.oid)
+        else pruebas.incumple_lectura_publica(p.oid)
+      end as incumple
+    ) lp
     cross join lateral (
       select 'la puede ejecutar anon'
           || case when p.prosqlbody is not null then ' (' || lp.incumple || ')' else '' end as motivo

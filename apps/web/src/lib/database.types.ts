@@ -371,6 +371,9 @@ export type Database = {
           created_at: string
           id: string
           preferred_language: string
+          public_name: string | null
+          public_since: string | null
+          public_slug: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -378,12 +381,18 @@ export type Database = {
           created_at?: string
           id?: string
           preferred_language?: string
+          public_name?: string | null
+          public_since?: string | null
+          public_slug?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           id?: string
           preferred_language?: string
+          public_name?: string | null
+          public_since?: string | null
+          public_slug?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -735,6 +744,8 @@ export type Database = {
           validated_count: number
         }[]
       }
+      check_collection_slug: { Args: { candidate: string }; Returns: string }
+      collection_slug_problem: { Args: { slug: string }; Returns: string }
       count_proposal_groups: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -868,6 +879,48 @@ export type Database = {
         Args: { target_name_id: string }
         Returns: undefined
       }
+      get_public_collector: {
+        Args: { target_slug: string }
+        Returns: {
+          display_name: string
+          plant_count: number
+          slug: string
+        }[]
+      }
+      get_public_plant: {
+        Args: { target_plant_id: string; target_slug: string }
+        Returns: {
+          acquired_on: string
+          code: string
+          collector_name: string
+          collector_slug: string
+          created_at: string
+          display_name: string
+          entered_name: string
+          flower_color: Database['public']['Enums']['flower_color']
+          flower_color_detail: string
+          flower_lip_color: Database['public']['Enums']['flower_color']
+          flower_pattern: string
+          flower_secondary_color: Database['public']['Enums']['flower_color']
+          genus_details: string
+          genus_id: string
+          genus_name: string
+          id: string
+          location: string
+          log_entries: Json
+          log_entry_count: number
+          nickname: string
+          notes: string
+          origin: string
+          photos: Json
+          scientific_name: string
+          species_characteristics: string
+          species_id: string
+          type: Database['public']['Enums']['plant_type']
+          updated_at: string
+          validation: Database['public']['Enums']['plant_validation']
+        }[]
+      }
       get_public_species: {
         Args: { target_species_id: string }
         Returns: {
@@ -890,6 +943,7 @@ export type Database = {
         Args: { object_name: string }
         Returns: boolean
       }
+      is_public_plant_photo: { Args: { object_name: string }; Returns: boolean }
       link_proposal_group: {
         Args: {
           group_genus_id: string
@@ -986,6 +1040,50 @@ export type Database = {
           proposed_name: string
           total_count: number
           type: Database['public']['Enums']['plant_type']
+        }[]
+      }
+      list_public_collection: {
+        Args: { page_number?: number; page_size?: number; target_slug: string }
+        Returns: {
+          acquired_on: string
+          code: string
+          created_at: string
+          current_page: number
+          display_name: string
+          entered_name: string
+          flower_color: Database['public']['Enums']['flower_color']
+          flower_color_detail: string
+          flower_lip_color: Database['public']['Enums']['flower_color']
+          flower_pattern: string
+          flower_secondary_color: Database['public']['Enums']['flower_color']
+          genus_id: string
+          genus_name: string
+          id: string
+          location: string
+          main_photo_in_bloom: boolean
+          nickname: string
+          notes: string
+          origin: string
+          photo_count: number
+          photo_path: string
+          scientific_name: string
+          species_id: string
+          thumbnail_path: string
+          total_count: number
+          type: Database['public']['Enums']['plant_type']
+          updated_at: string
+          validation: Database['public']['Enums']['plant_validation']
+        }[]
+      }
+      list_public_collectors: {
+        Args: { page_number?: number; page_size?: number }
+        Returns: {
+          current_page: number
+          display_name: string
+          plant_count: number
+          sample_thumbnail_path: string
+          slug: string
+          total_count: number
         }[]
       }
       list_public_genera: {

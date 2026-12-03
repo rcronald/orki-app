@@ -53,14 +53,17 @@ select pruebas.iguales(
   'plant-photos public=false limit=1048576 types={image/webp,image/jpeg}'
 );
 
--- prueba: storage.objects tiene una política por orden para el bucket, solo para authenticated
+-- prueba: storage.objects tiene una política por orden para el bucket, y anon solo la de lectura pública
+-- plant_photos_select_public (#371) deja a anon leer las fotos de las colecciones públicas;
+-- las pruebas están en colecciones_publicas.sql.
 select pruebas.iguales(
   'políticas de storage.objects',
   (select string_agg(p.policyname || ':' || p.cmd || ':' || array_to_string(p.roles, ','), ', ' order by p.policyname)
      from pg_policies p
      where p.schemaname = 'storage' and p.tablename = 'objects'),
   'plant_photos_delete_own:DELETE:authenticated, plant_photos_insert_own:INSERT:authenticated, '
-    || 'plant_photos_select_own_or_pending_for_admin:SELECT:authenticated, plant_photos_update_own:UPDATE:authenticated'
+    || 'plant_photos_select_own_public_or_pending_for_admin:SELECT:authenticated, '
+    || 'plant_photos_select_public:SELECT:anon, plant_photos_update_own:UPDATE:authenticated'
 );
 
 -- prueba: anon no lee, no sube, no reemplaza ni borra nada, aunque el token traiga un sub

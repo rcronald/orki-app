@@ -34,7 +34,9 @@ select pruebas.debe_fallar(
 select pruebas.debe_fallar('anon actualiza plants', $$update public.plants set nickname = 'x'$$, '42501');
 select pruebas.debe_fallar('anon borra plants', 'delete from public.plants', '42501');
 
--- prueba: privilegios de authenticated: todo sobre profiles, y sobre plants todo menos escribir validation, el identificador y vaciar
+-- prueba: privilegios de authenticated: sobre profiles y plants todo menos vaciar y escribir las columnas que pone la base
+-- Desde el #371, insert y update de profiles son por columna, como los de plants: id solo al
+-- crear, y ni created_at ni updated_at.
 select pruebas.iguales(
   'privilegios de tabla de authenticated',
   (select string_agg(t.tabla || ':' || p.priv || ':' || has_table_privilege('authenticated', 'public.' || t.tabla, p.priv), ', '
@@ -42,7 +44,16 @@ select pruebas.iguales(
      from (values ('plants'), ('profiles')) t (tabla)
      cross join (values ('select'), ('insert'), ('update'), ('delete'), ('truncate')) p (priv)),
   'plants:delete:true, plants:insert:false, plants:select:true, plants:truncate:false, plants:update:false, '
-    || 'profiles:delete:true, profiles:insert:true, profiles:select:true, profiles:truncate:false, profiles:update:true'
+    || 'profiles:delete:true, profiles:insert:false, profiles:select:true, profiles:truncate:false, profiles:update:false'
+);
+select pruebas.iguales(
+  'columnas de profiles que authenticated puede insertar y actualizar',
+  (select string_agg(a.attname || ':' || has_column_privilege('authenticated', 'public.profiles', a.attname, 'insert')
+                     || ',' || has_column_privilege('authenticated', 'public.profiles', a.attname, 'update'), ', ' order by a.attname)
+     from pg_attribute a
+     where a.attrelid = 'public.profiles'::regclass and a.attnum > 0 and not a.attisdropped),
+  'created_at:false,false, id:true,false, preferred_language:true,true, public_name:true,true, '
+    || 'public_since:true,true, public_slug:true,true, updated_at:false,false'
 );
 select pruebas.iguales(
   'columnas de plants que authenticated no puede insertar o actualizar',
