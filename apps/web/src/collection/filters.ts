@@ -4,6 +4,7 @@ import {
   type PlantStatus,
   type PlantValidation,
 } from '../lib/database.ts'
+import { FLOWER_COLOR_CHOICES } from './labels.ts'
 import type { CollectionGenus, CollectionPlant } from './model.ts'
 import { normalizeSearchText } from './normalize.ts'
 import { compareNames } from './selectors.ts'
@@ -135,9 +136,9 @@ export function filterOptions(
         compareNames(a.genus.name, b.genus.name) ||
         compareKeys(a.genus.id, b.genus.id),
     ),
-    colors: enumValues.flower_color
-      .filter((color) => colors.has(color))
-      .map((color) => ({ color, count: colors.get(color) ?? 0 })),
+    colors: FLOWER_COLOR_CHOICES.filter((color) => colors.has(color)).map(
+      (color) => ({ color, count: colors.get(color) ?? 0 }),
+    ),
     origins: [...origins.entries()]
       .map(([key, { count, spellings }]) => ({
         key,

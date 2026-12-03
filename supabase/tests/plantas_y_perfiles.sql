@@ -174,9 +174,9 @@ select pruebas.debe_fallar(
 
 -- prueba: los enumerados de la planta rechazan valores fuera de la lista
 select pruebas.debe_fallar(
-  'color de flor green',
+  'color de flor gold',
   $$insert into public.plants (user_id, entered_name, genus_id, type, flower_color)
-    values ('user_a', 'x', pruebas.genero('Vanda'), 'unknown', 'green')$$,
+    values ('user_a', 'x', pruebas.genero('Vanda'), 'unknown', 'gold')$$,
   '22P02'
 );
 select pruebas.debe_fallar(

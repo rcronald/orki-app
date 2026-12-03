@@ -80,8 +80,8 @@ function usosDelCliente(supabase: OrkiSupabaseClient) {
   // Valor de enumerado inválido.
   // @ts-expect-error: "dead" no es un valor de plant_status.
   void supabase.from('plants').update({ status: 'dead' })
-  // @ts-expect-error: "green" no es un valor de flower_color.
-  void supabase.from('plants').update({ flower_color: 'green' })
+  // @ts-expect-error: "gold" no es un valor de flower_color.
+  void supabase.from('plants').update({ flower_color: 'gold' })
   // @ts-expect-error: falta la columna obligatoria entered_name.
   void supabase.from('plants').insert({ genus_id: 'x', type: 'species' })
 
@@ -137,7 +137,18 @@ describe('tipos del esquema', () => {
       'pending' | 'validated' | 'unidentifiable'
     >()
     expectTypeOf<FlowerColor>().toEqualTypeOf<
-      'white' | 'pink' | 'purple' | 'yellow' | 'orange' | 'bicolor'
+      | 'white'
+      | 'pink'
+      | 'purple'
+      | 'yellow'
+      | 'orange'
+      | 'cream'
+      | 'red'
+      | 'lilac'
+      | 'blue'
+      | 'green'
+      | 'brown'
+      | 'bicolor'
     >()
     expectTypeOf<SpeciesMatchType>().toEqualTypeOf<
       'scientific' | 'synonym' | 'common'

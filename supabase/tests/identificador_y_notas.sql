@@ -347,6 +347,16 @@ declare
   plan text := '';
   linea text;
 begin
+  -- La colección ordenada por identificador. Con 100 plantas por usuario repartidas por la
+  -- tabla, al planificador le sale más barato leerlas con un Bitmap Heap Scan y ordenarlas
+  -- (coste ~104) que recorrer el índice en orden (~266), y es correcto: así lo hace. El bitmap
+  -- puede salir de plants_user_id_code_key o de cualquier otro índice que empiece por user_id
+  -- (plants_user_id_status_idx...), con costes empatados, así que comprobar solo el nombre
+  -- del índice era intermitente (falló en el CI en el #362). Lo que se quiere demostrar es
+  -- que el índice único da ese orden sin ordenar: con la ordenación desactivada, solo en esta
+  -- transacción y solo para esta consulta, el único plan posible es recorrer un índice que ya
+  -- dé el orden.
+  perform set_config('enable_sort', 'off', true);
   for linea in
     explain
     select p.code from public.plants p
@@ -355,8 +365,12 @@ begin
   loop
     plan := plan || linea || E'\n';
   end loop;
-  perform pruebas.comprobar('el plan usa plants_user_id_code_key:' || E'\n' || plan, plan like '%plants_user_id_code_key%');
-  -- El máximo de un prefijo, que calcula el disparador de alta.
+  perform set_config('enable_sort', 'on', true);
+  perform pruebas.comprobar('el plan usa plants_user_id_code_key:' || E'\n' || plan, plan like '%Index Scan using plants_user_id_code_key%');
+  perform pruebas.comprobar('el plan no ordena:' || E'\n' || plan, plan not like '%Sort%');
+  -- El máximo de un prefijo, que calcula el disparador de alta. Este no está empatado: un
+  -- Limit sobre el índice recorrido hacia atrás (coste ~3) frente a leer las ~67 filas del
+  -- prefijo (~100), así que se comprueba con el planificador tal cual.
   plan := '';
   for linea in
     explain

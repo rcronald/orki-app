@@ -5,11 +5,7 @@ import { Collapsible } from '../components/ui/Collapsible.tsx'
 import { FormPair } from '../components/ui/FormLayout.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import { TextField } from '../components/ui/TextField.tsx'
-import {
-  enumValues,
-  type FlowerColor,
-  type PlantType,
-} from '../lib/database.ts'
+import type { FlowerColor, PlantType } from '../lib/database.ts'
 import {
   ChoiceField,
   FORM_CHIP_CLASSES,
@@ -24,6 +20,7 @@ import {
 } from './form-state.ts'
 import { OriginField } from './OriginField.tsx'
 import {
+  FLOWER_COLOR_CHOICES,
   FLOWER_COLOR_LABEL,
   PLANT_FORM_TEXT,
   PLANT_TYPE_LABEL,
@@ -157,7 +154,7 @@ function FlowerColorField({
   return (
     <ChoiceField label={PLANT_FORM_TEXT.flowerColorLabel}>
       {() =>
-        enumValues.flower_color.map((flowerColor) => (
+        FLOWER_COLOR_CHOICES.map((flowerColor) => (
           <Chip
             key={flowerColor}
             className={FORM_CHIP_CLASSES}

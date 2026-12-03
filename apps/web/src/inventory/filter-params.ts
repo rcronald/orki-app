@@ -3,6 +3,7 @@ import {
   originKey,
   type PlantFilters,
 } from '../collection/filters.ts'
+import { FLOWER_COLOR_CHOICES } from '../collection/labels.ts'
 import {
   enumValues,
   type FlowerColor,
@@ -18,7 +19,8 @@ import {
 //
 // - estado: clave del enumerado plant_status; sin él (o con "active"), activas.
 // - genero: id del género, uno por parámetro repetido.
-// - color: clave del enumerado flower_color, repetido.
+// - color: clave del enumerado flower_color de las que se ofrecen
+//   (FLOWER_COLOR_CHOICES), repetido.
 // - origen: el origen normalizado (minúsculas, sin tildes), repetido. Va
 //   repetido y no separado por comas porque un origen puede llevar comas.
 // - validacion: clave del enumerado plant_validation (validated, pending,
@@ -38,7 +40,7 @@ export const FILTER_PARAMS = {
 } as const
 
 const STATUSES: readonly string[] = enumValues.plant_status
-const COLORS: readonly string[] = enumValues.flower_color
+const COLORS: readonly string[] = FLOWER_COLOR_CHOICES
 const VALIDATIONS: readonly string[] = enumValues.plant_validation
 
 function isStatus(value: string | null): value is PlantStatus {
