@@ -5,6 +5,7 @@ import {
   markAccountDeletionStarted,
 } from '../lib/account-deletion-marker.ts'
 import {
+  DELETION_STEPS,
   deleteAccountAndData,
   stepsBefore,
   type AccountDeletionEffects,
@@ -86,10 +87,11 @@ export function useAccountDeletion({
   const start = useCallback(async () => {
     if (running.current) return
     running.current = true
-    const from = lastFailure.current ?? 'photos'
+    const from = lastFailure.current ?? DELETION_STEPS[0]
     // Los pasos que ya terminaron en un intento anterior cuentan como hechos.
     const done: DeletionStep[] = stepsBefore(from)
     const wrapped: AccountDeletionEffects = {
+      unpublishCollection: (id) => effects.unpublishCollection(id),
       deletePhotos: (id) => effects.deletePhotos(id),
       deletePlants: (id) => effects.deletePlants(id),
       deleteProfile: async (id) => {

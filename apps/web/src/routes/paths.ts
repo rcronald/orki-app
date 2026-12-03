@@ -26,6 +26,12 @@ export const PATHS = {
   privacy: '/privacidad',
   /** Página pública de créditos y fuentes (#203). */
   credits: '/creditos',
+  /**
+   * Colecciones públicas (#370), con o sin sesión: el listado y, debajo, la
+   * colección (/coleccionistas/<dirección>) y la ficha de cada planta
+   * (/coleccionistas/<dirección>/<planta>); construir con collectors/paths.ts.
+   */
+  collectors: '/coleccionistas',
   signIn: '/iniciar-sesion',
   signUp: '/registro',
   /** Página interna del design system; solo existe fuera de producción. */

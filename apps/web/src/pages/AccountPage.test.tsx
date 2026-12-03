@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountDeletionGate } from '../account/AccountDeletionGate.tsx'
 import { setAccountDeletionPhase } from '../account/deletion-status.ts'
+import { memoryPublicCollection } from '../account/public-collection-memory.ts'
 import { getOfflineIdentity, rememberUser } from '../auth/offline-identity.ts'
 import { RequireAuth } from '../auth/RouteGuards.tsx'
 import { CollectionProvider } from '../collection/CollectionProvider.tsx'
@@ -34,6 +35,10 @@ vi.mock('@clerk/react', () => import('../test/clerk-mock.tsx'))
 
 const order: string[] = []
 const dataEffects = {
+  unpublishCollection: vi.fn((userId: string) => {
+    order.push(`publication:${userId}`)
+    return Promise.resolve()
+  }),
   deletePhotos: vi.fn((userId: string) => {
     order.push(`photos:${userId}`)
     return Promise.resolve()
@@ -69,7 +74,11 @@ function currentPath() {
 
 // Las mismas rutas que App.tsx para /cuenta, con la colección compartida
 // (CollectionProvider, como en AuthProvider) leída de una fuente simulada.
-function renderAt(path: string, source = fakeCollectionSource()) {
+function renderAt(
+  path: string,
+  source = fakeCollectionSource(),
+  publicCollection = memoryPublicCollection(),
+) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <CollectionProvider source={source} thumbnailSync={null}>
@@ -82,7 +91,12 @@ function renderAt(path: string, source = fakeCollectionSource()) {
             <Route element={<RequireAuth />}>
               <Route
                 path="/cuenta"
-                element={<AccountPage dataEffects={dataEffects} />}
+                element={
+                  <AccountPage
+                    dataEffects={dataEffects}
+                    publicCollectionServices={publicCollection}
+                  />
+                }
               />
             </Route>
           </Route>
@@ -165,6 +179,7 @@ describe('AccountPage', () => {
     expect(notice.closest('[role="status"]')).not.toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(order).toEqual([
+      `publication:${FAKE_USER_ID}`,
       `photos:${FAKE_USER_ID}`,
       `plants:${FAKE_USER_ID}`,
       `profile:${FAKE_USER_ID}`,
@@ -243,9 +258,12 @@ describe('AccountPage: rediseño de «Tu cuenta» (#214)', () => {
     return source
   }
 
-  it('cabecera, un h1 y tres paneles h2; «Volver a Mi colección» lleva a la colección', async () => {
+  it('cabecera, un h1 y cuatro paneles h2; «Volver a Mi colección» lleva a la colección', async () => {
     const user = userEvent.setup()
     await withPlants()
+    await screen.findByRole('switch', {
+      name: 'Mostrar mi colección a cualquiera',
+    })
     expect(
       screen
         .getAllByRole('heading')
@@ -253,6 +271,7 @@ describe('AccountPage: rediseño de «Tu cuenta» (#214)', () => {
     ).toEqual([
       'H1 Tu cuenta',
       'H2 Perfil',
+      'H2 Colección pública',
       'H2 Datos y privacidad',
       'H2 Eliminar cuenta',
     ])

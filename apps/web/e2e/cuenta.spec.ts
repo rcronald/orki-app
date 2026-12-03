@@ -61,6 +61,7 @@ for (const ancho of [1440, 360]) {
       const main = page.getByRole('main')
       await expect(main.getByRole('heading', { level: 2 })).toHaveText([
         'Perfil',
+        'Colección pública',
         'Datos y privacidad',
         'Eliminar cuenta',
       ])

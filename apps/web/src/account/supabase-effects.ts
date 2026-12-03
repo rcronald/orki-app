@@ -15,7 +15,8 @@ import {
   type DeletionFailureReason,
 } from './deletion.ts'
 
-// Pasos de datos de la eliminación de la cuenta (fotos, plantas y perfil)
+// Pasos de datos de la eliminación de la cuenta (colección pública, fotos,
+// plantas y perfil)
 // con el cliente de Supabase de la app y el token de Clerk de la sesión. Las
 // políticas lo permiten sin clave de servicio:
 // - Storage, plant_photos_delete_own (migración 20261121090000): borra los
@@ -56,6 +57,19 @@ export function createSupabaseAccountDataEffects({
   }
 
   return {
+    // Colección pública (#372): public_since a null en el perfil propio
+    // ("Cada usuario actualiza su perfil" y el permiso por columna de la
+    // migración 20261203100000). Sin perfil o ya privada, no cambia nada.
+    async unpublishCollection(userId) {
+      const { error, status } = await (
+        await client()
+      )
+        .from('profiles')
+        .update({ public_since: null })
+        .eq('id', userId)
+      if (error) throw fromPostgrest(error, status)
+    },
+
     async deletePhotos(userId) {
       const files = (await client()).storage.from(PLANT_PHOTOS_BUCKET)
 

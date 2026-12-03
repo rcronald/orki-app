@@ -5,6 +5,8 @@ import { AccountView } from '../account/AccountView.tsx'
 import { deleteClerkAccount } from '../account/clerk-deletion.ts'
 import type { AccountDeletionEffects } from '../account/deletion.ts'
 import { setAccountDeletionPhase } from '../account/deletion-status.ts'
+import type { PublicCollectionServices } from '../account/public-collection.ts'
+import { PublicCollectionPanel } from '../account/PublicCollectionPanel.tsx'
 import { appAccountDataEffects } from '../account/supabase-effects.ts'
 import { ACCOUNT_TEXT } from '../account/texts.ts'
 import { useProfileEditor } from '../auth/profile-editor.ts'
@@ -27,6 +29,8 @@ type DataEffects = Omit<AccountDeletionEffects, 'deleteAccount'>
 interface AccountPageProps {
   /** Solo para pruebas: pasos de datos sin Supabase. */
   dataEffects?: DataEffects
+  /** Solo para pruebas: la colección pública sin Supabase. */
+  publicCollectionServices?: PublicCollectionServices
 }
 
 /**
@@ -46,7 +50,10 @@ interface AccountPageProps {
  * con su motivo, y exportar (con la copia local), la privacidad y cerrar
  * sesión siguen funcionando.
  */
-export function AccountPage({ dataEffects }: AccountPageProps) {
+export function AccountPage({
+  dataEffects,
+  publicCollectionServices,
+}: AccountPageProps) {
   const { user } = useUser()
   const { setActive } = useClerk()
   const identity = useAppIdentity()
@@ -108,6 +115,12 @@ export function AccountPage({ dataEffects }: AccountPageProps) {
             effects={effects}
             onDeleted={onDeleted}
             profile={<AccountProfile />}
+            publicCollection={
+              <PublicCollectionPanel
+                userId={userId}
+                services={publicCollectionServices}
+              />
+            }
             exportRow={exportData.row}
             dataFooter={exportData.footer}
             onSignOut={signOut}

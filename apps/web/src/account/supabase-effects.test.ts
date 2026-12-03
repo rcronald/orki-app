@@ -54,6 +54,16 @@ function fakeClient(
   }
 
   const table = (name: string) => ({
+    update: (values: unknown) => ({
+      eq: (column: string, value: string) => {
+        deletes.push(
+          `${name}.update(${JSON.stringify(values)}).${column}=${value}`,
+        )
+        return Promise.resolve(
+          options.tableError ?? { error: null, status: 204 },
+        )
+      },
+    }),
     delete: () => ({
       eq: (column: string, value: string) => {
         deletes.push(`${name}.${column}=${value}`)
@@ -73,6 +83,28 @@ function fakeClient(
 }
 
 describe('createSupabaseAccountDataEffects', () => {
+  it('retira la colección pública con public_since a null en el perfil propio (#372)', async () => {
+    const fake = fakeClient()
+    const effects = createSupabaseAccountDataEffects({
+      getClient: () => Promise.resolve(fake.client),
+    })
+    await effects.unpublishCollection(USER)
+    expect(fake.deletes).toEqual([
+      `profiles.update({"public_since":null}).id=${USER}`,
+    ])
+
+    const offline = createSupabaseAccountDataEffects({
+      getClient: () =>
+        Promise.resolve(
+          fakeClient({ tableError: { error: { message: 'x' }, status: 0 } })
+            .client,
+        ),
+    })
+    await expect(offline.unpublishCollection(USER)).rejects.toMatchObject({
+      reason: 'offline',
+    })
+  })
+
   it('borra todos los archivos de la carpeta del usuario, de todas sus plantas', async () => {
     const paths = [
       `${USER}/${PLANT_A}/photo-v1.webp`,

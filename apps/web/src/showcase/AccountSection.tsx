@@ -52,6 +52,7 @@ function sampleEffects(scenario: Scenario): AccountDeletionEffects {
         }, DELAY_MS)
       })
   return {
+    unpublishCollection: step('publication'),
     deletePhotos: step('photos'),
     deletePlants: step('plants', 'failed'),
     deleteProfile: step('profile'),

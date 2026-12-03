@@ -34,6 +34,11 @@ export interface AccountViewProps {
   /** Contenido del panel «Perfil» (ProfileSummary con «Editar perfil»). */
   profile?: ReactNode
   /**
+   * El panel «Colección pública» (PublicCollectionPanel, #372), entre
+   * «Perfil» y «Datos y privacidad». Sin él, no se muestra.
+   */
+  publicCollection?: ReactNode
+  /**
    * Fila «Exportar tu colección a CSV» (un ActionRow) del panel «Datos y
    * privacidad», con lo que haga falta debajo (el resultado en una región de
    * estado). Sin ella, el panel solo lleva el aviso de privacidad.
@@ -49,9 +54,9 @@ export interface AccountViewProps {
 
 /**
  * Contenido de la pantalla de cuenta (#110, rediseño del #214), sin Clerk ni
- * Supabase: los datos y los efectos llegan por props. Tres paneles (Perfil,
- * Datos y privacidad, y Eliminar cuenta, en tono de peligro) y «Cerrar
- * sesión» debajo. AccountPage la conecta; la página de muestra la pinta con
+ * Supabase: los datos y los efectos llegan por props. Los paneles Perfil,
+ * Colección pública (#372, si se pasa), Datos y privacidad, y Eliminar
+ * cuenta, en tono de peligro, y «Cerrar sesión» debajo. AccountPage la conecta; la página de muestra la pinta con
  * efectos simulados.
  */
 export function AccountView({
@@ -63,6 +68,7 @@ export function AccountView({
   onKeepUsing,
   device,
   profile,
+  publicCollection,
   exportRow,
   dataFooter,
   onSignOut,
@@ -109,6 +115,8 @@ export function AccountView({
       <Panel title={ACCOUNT_TEXT.profileHeading} headingLevel={headingLevel}>
         {profile}
       </Panel>
+
+      {publicCollection}
 
       <Panel title={ACCOUNT_TEXT.dataHeading} headingLevel={headingLevel}>
         <div className="flex flex-col gap-space-2">

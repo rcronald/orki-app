@@ -45,6 +45,14 @@ import {
 // cada día el workflow «Retención de eventos» con
 // public.purge_expired_product_events(); pendiente de aprobar por el
 // responsable.
+// Con el #372 (colecciones públicas, #370) la colección deja de ser siempre
+// privada: es privada salvo que su dueño la haga pública desde «Tu cuenta».
+// Se reescribieron «Quién puede verlos» (con la subsección «Si haces pública
+// tu colección»: qué se muestra, qué no y cómo se retira), lo que guarda el
+// perfil, la frase de las fotos sin dirección pública y el primer paso de la
+// eliminación de la cuenta. Redactado por un agente a partir de las
+// decisiones del responsable del 3 de diciembre de 2026; pendiente de aprobar
+// por el responsable.
 // PrivacyPage.test.tsx comprueba que no falta ninguna frase del texto
 // aprobado, y user-data-columns.test.tsx, que este texto y el diálogo citan
 // cada columna que rellena el usuario en plants, plant_photos y
@@ -54,8 +62,8 @@ import {
 // El enlace de volver lo pone TextPage según de dónde se vino.
 
 /** Fecha de la última actualización del texto, en el formato que se muestra. */
-const PRIVACY_LAST_UPDATED = '24 de noviembre de 2026'
-const PRIVACY_LAST_UPDATED_ISO = '2026-11-24'
+const PRIVACY_LAST_UPDATED = '3 de diciembre de 2026'
+const PRIVACY_LAST_UPDATED_ISO = '2026-12-03'
 
 function sections(state: unknown): TextPageSection[] {
   return [
@@ -71,7 +79,9 @@ function sections(state: unknown): TextPageSection[] {
               <strong>Tu cuenta:</strong> tu correo y, si entras con Google, los
               datos de tu perfil de Google que recibe el servicio de acceso
               (como tu nombre y tu foto). Además, orqui.app guarda un perfil con
-              tu identificador de usuario y el idioma de la app.
+              tu identificador de usuario y el idioma de la app. Si haces
+              pública tu colección, el perfil guarda también el nombre público y
+              la dirección que elijas y desde cuándo es pública.
             </li>
             <li>
               <strong>Tus plantas:</strong> lo que registras de cada una: el
@@ -166,7 +176,9 @@ function sections(state: unknown): TextPageSection[] {
               <strong>Supabase</strong> guarda tu perfil, tus plantas con sus
               notas y su bitácora, sus fotos y tus eventos de uso. Las fotos
               están en un almacenamiento privado: no tienen una dirección
-              pública.
+              pública. Solo las puedes ver tú, salvo que hagas pública tu
+              colección: entonces cualquiera puede verlas desde ella, mientras
+              siga siendo pública.
             </li>
             <li>
               <strong>Sentry</strong> recibe los informes de errores de la app.
@@ -192,12 +204,13 @@ function sections(state: unknown): TextPageSection[] {
       id: 'privacidad-acceso',
       title: 'Quién puede verlos',
       summary:
-        'Tu colección es privada. Si el nombre de una planta queda por validar, el equipo del catálogo puede revisar el nombre y las fotos asociadas.',
+        'Tu colección es privada salvo que la hagas pública. Si el nombre de una planta queda por validar, el equipo del catálogo puede revisar el nombre y las fotos asociadas.',
       children: (
         <>
           <p>
-            Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú. La
-            base de datos solo entrega a cada cuenta sus propias plantas.
+            Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú,
+            salvo que hagas pública tu colección. La base de datos solo entrega
+            a cada cuenta sus propias plantas.
           </p>
           <p>
             Las personas que administran el catálogo de especies tienen dos
@@ -231,6 +244,48 @@ function sections(state: unknown): TextPageSection[] {
             Ninguna cuenta de la app puede leer los eventos de uso, tampoco los
             tuyos: solo se consultan en la base de datos para calcular las
             mediciones.
+          </p>
+          <h3 className="orki-textpage__subheading">
+            Si haces pública tu colección
+          </h3>
+          <p>
+            Desde <Link to={PATHS.account}>Tu cuenta</Link> puedes hacer pública
+            tu colección, con un nombre público y una dirección que eliges (como
+            orqui.app/coleccionistas/tu-nombre). Hasta que lo hagas, nadie más
+            la ve. Mientras sea pública, cualquiera, sin cuenta, puede ver en
+            esa dirección y en el listado de coleccionistas:
+          </p>
+          <ul>
+            <li>Tu nombre público, tu dirección y cuántas plantas tienes.</li>
+            <li>
+              De cada planta activa, todo lo que registraste: el identificador,
+              el nombre, la especie, el género, el tipo, el color de la flor, el
+              apodo, la fecha de adquisición, el origen, la ubicación y las
+              notas.
+            </li>
+            <li>
+              Todas sus fotos, con su fecha, su nota y si la planta estaba en
+              floración.
+            </li>
+            <li>Su bitácora: todos sus registros, con sus fotos.</li>
+          </ul>
+          <p>
+            No se muestran tu correo, el nombre y la foto de tu cuenta de acceso
+            ni las plantas perdidas o regaladas. Nadie puede cambiar nada desde
+            ahí, tampoco tú: se edita desde Mi colección.
+          </p>
+          <p>
+            La dirección interna de cada foto incluye tu identificador de
+            usuario: un código que no contiene tu nombre ni tu correo y que no
+            da acceso a tu cuenta.
+          </p>
+          <p>
+            Puedes dejar de mostrarla cuando quieras, desde Tu cuenta: vuelve a
+            ser privada, las direcciones de tu colección y de sus plantas dejan
+            de funcionar y sus fotos ya no se pueden ver. Se guardan tu nombre
+            público y tu dirección para cuando quieras volver a mostrarla. Lo
+            que alguien ya vio o guardó mientras era pública (por ejemplo, una
+            captura de pantalla) no se puede retirar.
           </p>
         </>
       ),
@@ -310,8 +365,10 @@ function sections(state: unknown): TextPageSection[] {
           <p>
             Desde la app, con la sesión iniciada:{' '}
             <Link to={PATHS.account}>Tu cuenta, Eliminar mi cuenta</Link>.
-            Necesitas conexión. Se borran tus plantas con sus notas y su
-            bitácora, sus fotos (también las de la bitácora), tu perfil, tus
+            Necesitas conexión. Lo primero que se hace es retirar tu colección
+            pública, si la tienes, para que nada quede a la vista aunque la
+            eliminación se quede a medias. Se borran tus plantas con sus notas y
+            su bitácora, sus fotos (también las de la bitácora), tu perfil, tus
             eventos de uso y tu cuenta de acceso. También lo que orqui.app
             guarda en ese dispositivo: la copia de tu inventario, las
             miniaturas, los eventos pendientes de enviar, tu identificador, los
