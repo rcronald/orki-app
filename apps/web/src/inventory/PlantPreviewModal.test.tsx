@@ -104,6 +104,25 @@ describe('detalle de especie', () => {
     await expectNoAxeViolations()
   })
 
+  it('enseña el resumen del color de la flor (#364); sin color, nada', () => {
+    renderModal('detail', {
+      flowerColor: 'bicolor',
+      flowerPattern: 'striped',
+    })
+    const dialog = screen.getByRole('dialog', { name: 'Detalle de especie' })
+    const term = within(dialog).getByText('Color de la flor', {
+      selector: 'dt',
+    })
+    expect(term.nextElementSibling).toHaveTextContent('Bicolor, rayado')
+  })
+
+  it('sin color de la flor no hay dato del color (#364)', () => {
+    renderModal('detail', { flowerColor: null })
+    expect(
+      screen.queryByText('Color de la flor', { selector: 'dt' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('sin notas no hay apartado «Notas»', () => {
     renderModal('detail', { notes: null })
     expect(

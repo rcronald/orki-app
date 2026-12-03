@@ -300,3 +300,57 @@ describe('miniatura de la tarjeta', () => {
     expect(release).toHaveBeenCalledWith(value.thumbnailPath)
   })
 })
+
+// El color de la flor en la tarjeta (#364): la muestra y el nombre del color
+// principal; los detalles no se ven aquí (están en la ficha).
+describe('color de la flor (#364)', () => {
+  /** La muestra de la línea del color, o null. */
+  const swatchOf = (line: HTMLElement): HTMLElement | null =>
+    line.querySelector('span[aria-hidden="true"]')
+
+  it('la muestra y el nombre del principal; el lector oye «Color de la flor: Amarillo»', async () => {
+    const { source } = fakeSource()
+    renderCard(
+      source,
+      plant({
+        flowerColor: 'yellow',
+        flowerSecondaryColor: 'orange',
+        flowerPattern: 'spotted',
+      }),
+    )
+    const line = screen.getByText('Amarillo')
+    expect(line).toHaveTextContent(/^Color de la flor: Amarillo$/)
+    expect(swatchOf(line)).toHaveStyle({ background: '#f2c230' })
+    // Los detalles no van en la tarjeta.
+    expect(screen.getByRole('article')).not.toHaveTextContent(
+      /naranja|manchado/i,
+    )
+    await expectNoAxeViolations()
+  })
+
+  it('blanco y crema llevan borde; bicolor, su muestra partida', () => {
+    const { source } = fakeSource()
+    renderCard(source, plant({ flowerColor: 'white', displayName: 'A' }))
+    renderCard(source, plant({ flowerColor: 'bicolor', displayName: 'B' }))
+    expect(swatchOf(screen.getByText('Blanco'))?.style.border).toContain(
+      'solid',
+    )
+    expect(swatchOf(screen.getByText('Bicolor'))?.style.background).toContain(
+      'linear-gradient',
+    )
+  })
+
+  it('con detalles pero sin color principal, la tarjeta no muestra color', () => {
+    const { source } = fakeSource()
+    renderCard(
+      source,
+      plant({
+        flowerColor: null,
+        flowerLipColor: 'purple',
+        flowerColorDetail: 'Manchas',
+      }),
+    )
+    expect(screen.queryByText(/Color de la flor/)).toBeNull()
+    expect(screen.getByRole('article')).not.toHaveTextContent(/Púrpura|Manchas/)
+  })
+})

@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { flowerColorSwatchStyle } from '../collection/flower-color.ts'
 import { FLOWER_COLOR_LABEL, PLANT_TYPE_LABEL } from '../collection/labels.ts'
 import type { CollectionPlant } from '../collection/model.ts'
 import { CollectionCard } from '../components/ui/CollectionCard.tsx'
@@ -63,6 +64,11 @@ export const PlantCard = memo(function PlantCard({
         notes={plant.notes ?? undefined}
         flowerColor={
           plant.flowerColor ? FLOWER_COLOR_LABEL[plant.flowerColor] : undefined
+        }
+        flowerColorSwatch={
+          plant.flowerColor
+            ? flowerColorSwatchStyle(plant.flowerColor)
+            : undefined
         }
         acquisitionDate={{
           value: plant.acquiredOn,

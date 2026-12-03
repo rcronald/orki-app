@@ -483,10 +483,15 @@ test(
     ])
     const texto = (await readFile(await descarga.path())).toString('utf8')
     const [cabecera] = texto.replace(/^\uFEFF/, '').split('\r\n')
-    expect(cabecera?.split(',').slice(-3)).toEqual([
+    // Detrás, el resto del color de la flor (#364).
+    expect(cabecera?.split(',').slice(13)).toEqual([
       'Número de fotos',
       'Identificador',
       'Notas',
+      'Color secundario',
+      'Color del labelo',
+      'Patrón',
+      'Detalle de color',
     ])
     expect(texto).toContain(',CAT-002,"Llegó sin flor.\nRiego, cada 5 días."')
   },

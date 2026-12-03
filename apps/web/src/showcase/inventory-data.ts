@@ -86,6 +86,10 @@ export const SAMPLE_COLLECTION: readonly CollectionPlant[] = [
     genus: PHALAENOPSIS,
     nickname: 'La blanca de la sala',
     flowerColor: 'white',
+    // El color entero (#364): la ficha lo resume en una línea.
+    flowerLipColor: 'yellow',
+    flowerPattern: 'veined',
+    flowerColorDetail: 'Venas rosadas en el labelo',
     origin: 'Vivero Moyobamba',
     characteristics:
       'Epífita de hojas anchas y carnosas; varas largas de flores blancas, planas y duraderas. Pide sombra clara, calor y humedad.',
