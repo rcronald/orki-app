@@ -27,7 +27,7 @@ select pruebas.iguales('plant_validation', enum_range(null::public.plant_validat
 select pruebas.iguales(
   'flower_color',
   enum_range(null::public.flower_color)::text,
-  '{white,pink,purple,yellow,orange,bicolor}'
+  '{white,pink,purple,yellow,orange,cream,red,lilac,blue,green,brown,bicolor}'
 );
 select pruebas.iguales('product_event_type', enum_range(null::public.product_event_type)::text, '{plant_registered,have_it_search}');
 select pruebas.iguales('product_event_result', enum_range(null::public.product_event_result)::text, '{owned,not_owned,similar}');

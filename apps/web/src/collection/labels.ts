@@ -10,15 +10,39 @@ import type {
 // base de datos guarda las claves en inglés; la interfaz muestra estos textos.
 // registration/texts.ts los reexporta para no romper sus importaciones.
 
-/** Etiquetas de los chips de color de flor (enumerado flower_color). */
+/**
+ * Etiquetas del color de flor (enumerado flower_color), para todos sus
+ * valores: una planta con un color que no se ofrece todavía (los añadidos en
+ * el #362) se lee igual en la tarjeta, la ficha y el CSV.
+ */
 export const FLOWER_COLOR_LABEL = {
   white: 'Blanco',
   pink: 'Rosado',
   purple: 'Morado',
   yellow: 'Amarillo',
   orange: 'Naranja',
+  cream: 'Crema',
+  red: 'Rojo',
+  lilac: 'Lila',
+  blue: 'Azul',
+  green: 'Verde',
+  brown: 'Marrón',
   bicolor: 'Bicolor',
 } as const satisfies Record<FlowerColor, string>
+
+/**
+ * Colores que se ofrecen para elegir (chips del registro y la edición, y
+ * filtros del inventario), en este orden. No es el enumerado entero: la base
+ * tiene ya los colores del #362, que el formulario nuevo del #363 ofrecerá.
+ */
+export const FLOWER_COLOR_CHOICES = [
+  'white',
+  'pink',
+  'purple',
+  'yellow',
+  'orange',
+  'bicolor',
+] as const satisfies readonly FlowerColor[]
 
 /** Etiquetas de los chips de tipo (enumerado plant_type). */
 export const PLANT_TYPE_LABEL = {

@@ -619,6 +619,13 @@ declare
   linea text;
   consulta text;
 begin
+  -- Lo que se demuestra es que el índice da el orden de la lectura sin ordenar. Con 30
+  -- registros por planta, recorrerlo y ordenar un Bitmap Heap Scan cuestan parecido (sobre
+  -- todo con el filtro por tipo: ~51 frente a ~60), un margen que puede invertirse según el
+  -- estado de la tabla y del índice (la prueba falló una vez, sin reproducirse, en el #362).
+  -- Con la ordenación desactivada, solo en esta transacción, el único plan posible es recorrer
+  -- un índice que ya dé el orden; se vuelve a activar al terminar.
+  perform set_config('enable_sort', 'off', true);
   foreach consulta in array array[
     $q$select e.* from public.plant_log_entries e
         where e.plant_id = 'ffffffff-0000-4000-8000-000000000007'::uuid
@@ -640,5 +647,6 @@ begin
     perform pruebas.comprobar('no ordena:' || E'\n' || plan, plan not like '%Sort%');
     perform pruebas.comprobar('no recorre la tabla:' || E'\n' || plan, plan not like '%Seq Scan%');
   end loop;
+  perform set_config('enable_sort', 'on', true);
 end;
 $$;

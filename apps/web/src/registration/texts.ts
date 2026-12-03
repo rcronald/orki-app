@@ -280,4 +280,8 @@ export const PLANT_EDIT_NOTICE_TEXT = {
 
 // Etiquetas de los chips de color de flor y de tipo: viven en
 // collection/labels.ts, compartidas con el inventario y la exportación.
-export { FLOWER_COLOR_LABEL, PLANT_TYPE_LABEL } from '../collection/labels.ts'
+export {
+  FLOWER_COLOR_CHOICES,
+  FLOWER_COLOR_LABEL,
+  PLANT_TYPE_LABEL,
+} from '../collection/labels.ts'

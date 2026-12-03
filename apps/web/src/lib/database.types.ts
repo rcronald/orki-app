@@ -228,6 +228,11 @@ export type Database = {
           created_at: string
           entered_name: string
           flower_color: Database['public']['Enums']['flower_color'] | null
+          flower_color_detail: string | null
+          flower_lip_color: Database['public']['Enums']['flower_color'] | null
+          flower_pattern: string | null
+          flower_secondary_color:
+            Database['public']['Enums']['flower_color'] | null
           genus_id: string
           id: string
           location: string | null
@@ -254,6 +259,11 @@ export type Database = {
           created_at?: string
           entered_name: string
           flower_color?: Database['public']['Enums']['flower_color'] | null
+          flower_color_detail?: string | null
+          flower_lip_color?: Database['public']['Enums']['flower_color'] | null
+          flower_pattern?: string | null
+          flower_secondary_color?:
+            Database['public']['Enums']['flower_color'] | null
           genus_id: string
           id?: string
           location?: string | null
@@ -278,6 +288,11 @@ export type Database = {
           created_at?: string
           entered_name?: string
           flower_color?: Database['public']['Enums']['flower_color'] | null
+          flower_color_detail?: string | null
+          flower_lip_color?: Database['public']['Enums']['flower_color'] | null
+          flower_pattern?: string | null
+          flower_secondary_color?:
+            Database['public']['Enums']['flower_color'] | null
           genus_id?: string
           id?: string
           location?: string | null
@@ -1325,7 +1340,18 @@ export type Database = {
     }
     Enums: {
       flower_color:
-        'white' | 'pink' | 'purple' | 'yellow' | 'orange' | 'bicolor'
+        | 'white'
+        | 'pink'
+        | 'purple'
+        | 'yellow'
+        | 'orange'
+        | 'cream'
+        | 'red'
+        | 'lilac'
+        | 'blue'
+        | 'green'
+        | 'brown'
+        | 'bicolor'
       plant_log_entry_type:
         | 'watering'
         | 'nutrition'
@@ -1466,7 +1492,20 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      flower_color: ['white', 'pink', 'purple', 'yellow', 'orange', 'bicolor'],
+      flower_color: [
+        'white',
+        'pink',
+        'purple',
+        'yellow',
+        'orange',
+        'cream',
+        'red',
+        'lilac',
+        'blue',
+        'green',
+        'brown',
+        'bicolor',
+      ],
       plant_log_entry_type: [
         'watering',
         'nutrition',
