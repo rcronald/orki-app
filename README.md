@@ -220,6 +220,7 @@ La app, pantalla a pantalla:
 - [Fotos](docs/app/fotos.md): compresión, subida, bitácora,
   varias fotos por planta y fotos de referencia.
 - [Catálogo](docs/app/catalogo.md): búsqueda y catálogo público.
+- [Colecciones públicas](docs/app/colecciones-publicas.md): mostrar la colección desde la cuenta y las páginas de coleccionistas.
 - [Backoffice](docs/app/backoffice.md) del catálogo.
 - [Cuenta, privacidad y créditos](docs/app/cuenta-y-privacidad.md).
 - [Marca y design system](docs/app/design-system.md)

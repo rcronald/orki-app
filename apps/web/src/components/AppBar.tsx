@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { PATHS } from '../routes/paths.ts'
 import { Logo } from './Logo.tsx'
 import { Icon } from './ui/Icon.tsx'
+import { useWideBar } from './useWideBar.ts'
 
 /** Rutas que cuentan como «Mi colección» en la pestaña de la barra. */
 const COLLECTION_AREA = [PATHS.collection, PATHS.ownershipCheck]
@@ -26,7 +27,8 @@ export interface AppBarProps {
 // colección» y «Catálogo» (#232) con icono, subrayadas y con
 // aria-current="page" en su zona (la colección con sus pantallas hijas:
 // detalle, registro, edición y «¿Ya la tengo?»; el catálogo con sus géneros y
-// fichas), y a la derecha la cuenta. Sin lupa: «¿Ya la tengo?» se abre desde «Mi
+// fichas), desde 900 px «Coleccionistas» (#373, las colecciones públicas), y
+// a la derecha la cuenta. Sin lupa: «¿Ya la tengo?» se abre desde «Mi
 // colección». Hasta 720 px el logotipo queda en la flor (variante compact),
 // las pestañas sin icono y «Tu cuenta» solo para el lector de pantalla: las
 // dos pestañas caben en 360 px sin desbordarse.
@@ -34,6 +36,8 @@ export function AppBar({ account }: AppBarProps) {
   const { pathname } = useLocation()
   const inCollection = isCollectionArea(pathname)
   const inCatalog = isIn(pathname, PATHS.catalog)
+  const inCollectors = isIn(pathname, PATHS.collectors)
+  const wide = useWideBar()
 
   return (
     <header className="orki-appbar">
@@ -69,6 +73,20 @@ export function AppBar({ account }: AppBarProps) {
               Catálogo
             </Link>
           </li>
+          {/* Solo desde 900 px (useWideBar), como en la barra pública: por
+              debajo, una tercera pestaña no cabe. */}
+          {wide && (
+            <li>
+              <Link
+                to={PATHS.collectors}
+                className="orki-appbar__tab"
+                aria-current={inCollectors ? 'page' : undefined}
+              >
+                <Icon name="user" />
+                Coleccionistas
+              </Link>
+            </li>
+          )}
         </ul>
       </nav>
       {account != null && <div className="orki-appbar__end">{account}</div>}

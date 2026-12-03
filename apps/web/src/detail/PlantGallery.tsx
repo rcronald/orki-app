@@ -60,6 +60,12 @@ interface PlantGalleryProps {
    * suyo.
    */
   reasonId?: string
+  /**
+   * Solo para mirar (colecciones públicas, #373): sin «Añadir o quitar
+   * fotos», «Editar fecha y nota» ni «Ordenar fotos», y sin el motivo de no
+   * poder escribir. Se siguen viendo todas las fotos, sus datos y el visor.
+   */
+  viewOnly?: boolean
 }
 
 /** Texto del error de una escritura; recarga si la galería cambió. */
@@ -294,6 +300,7 @@ export function PlantGallery({
   onPlantUpdated,
   reference = null,
   reasonId: pageReasonId,
+  viewOnly = false,
 }: PlantGalleryProps) {
   const titleId = useId()
   const ownReasonId = useId()
@@ -322,7 +329,9 @@ export function PlantGallery({
   const found = photos.findIndex((photo) => photo.id === selectedId)
   const index = found === -1 ? 0 : found
   const selected = photos.at(index)
-  const canWrite = !bloomOnly && readOnly === null && known
+  // Las herramientas de la galería: ni en la de floración ni solo para mirar.
+  const tools = !bloomOnly && !viewOnly
+  const canWrite = tools && readOnly === null && known
   // Sin la lista: sin conexión (o la lectura falló por la red), solo la
   // principal; si falló por otra cosa, se puede reintentar.
   const failed = load.status === 'error'
@@ -508,7 +517,7 @@ export function PlantGallery({
           {!bloomOnly && reference !== null && (
             <p className="orki-viewer__hint">{GALLERY_TEXT.referenceNote}</p>
           )}
-          {!bloomOnly && manage}
+          {tools && manage}
         </div>
       )}
 
@@ -523,7 +532,7 @@ export function PlantGallery({
         </div>
       )}
 
-      {selected && (count > 1 || (!bloomOnly && known && !editing)) && (
+      {selected && (count > 1 || (tools && known && !editing)) && (
         <div className="flex flex-wrap items-center gap-x-space-4 gap-y-space-3">
           {count > 1 && (
             <ul
@@ -541,7 +550,7 @@ export function PlantGallery({
               ))}
             </ul>
           )}
-          {!bloomOnly && known && !editing && (
+          {tools && known && !editing && (
             <button
               ref={editButton}
               type="button"
@@ -594,10 +603,10 @@ export function PlantGallery({
         selected && <PhotoFacts photo={selected} />
       )}
 
-      {selected && !bloomOnly && (
+      {selected && tools && (
         <div className="flex flex-wrap items-center gap-x-space-5 gap-y-space-3">
-          {!bloomOnly && manage}
-          {!bloomOnly && known && !editing && count > 1 && (
+          {manage}
+          {known && !editing && count > 1 && (
             <button
               type="button"
               className="orki-link -my-[10px] min-h-[44px] cursor-pointer"
@@ -680,7 +689,7 @@ export function PlantGallery({
         </div>
       )}
 
-      {readOnly !== null && pageReasonId === undefined && (
+      {!viewOnly && readOnly !== null && pageReasonId === undefined && (
         <p id={reasonId} className="orki-viewer__hint">
           {reason}
         </p>

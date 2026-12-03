@@ -210,8 +210,9 @@ for (const ancho of ANCHOS_DE_LAS_BARRAS) {
       await page.setViewportSize({ width: ancho, height: 800 })
       await page.goto('/coleccion')
       await expect(titulo('Mi colección')(page)).toBeVisible()
-      // Logotipo, «Mi colección», «Catálogo» y «Tu cuenta».
-      await barraDe44(page, 4)
+      // Logotipo, «Mi colección», «Catálogo», «Coleccionistas» (solo en
+      // escritorio, #373) y «Tu cuenta».
+      await barraDe44(page, ancho > 720 ? 5 : 4)
     },
   )
 }
@@ -228,8 +229,8 @@ test.describe('sin sesión', () => {
         await page.goto('/creditos')
         await expect(titulo('Créditos y fuentes')(page)).toBeVisible()
         // Hasta 720 px, solo el logotipo; en escritorio, además «Catálogo»,
-        // «Iniciar sesión» y «Crear cuenta gratis».
-        await barraDe44(page, ancho > 720 ? 4 : 1)
+        // «Coleccionistas» (#373), «Iniciar sesión» y «Crear cuenta gratis».
+        await barraDe44(page, ancho > 720 ? 5 : 1)
       },
     )
   }

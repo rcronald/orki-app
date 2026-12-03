@@ -63,6 +63,11 @@ const CATALOG_LOADING = (
   </p>
 )
 
+// Colecciones públicas (#373), con o sin sesión: el listado de coleccionistas,
+// la colección de cada uno y la ficha de cada planta, en lectura y en su
+// propio chunk (collectors/).
+const CollectorsRoutes = lazy(() => import('./collectors/CollectorsRoutes.tsx'))
+
 // Páginas de texto públicas, cada una en su propio chunk y sin Clerk:
 // privacidad (/privacidad, #111, #202) y créditos y fuentes (/creditos, #203).
 const PrivacyPage = lazy(() => import('./privacy/PrivacyPage.tsx'))
@@ -105,6 +110,14 @@ function App({ appEnv, clerkPublishableKey }: AppProps) {
             element={
               <Suspense fallback={CATALOG_LOADING}>
                 <CatalogRoutes />
+              </Suspense>
+            }
+          />
+          <Route
+            path={`${PATHS.collectors}/*`}
+            element={
+              <Suspense fallback={TEXT_PAGE_LOADING}>
+                <CollectorsRoutes />
               </Suspense>
             }
           />
