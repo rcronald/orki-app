@@ -403,4 +403,44 @@ describe('varias fotos pendientes del borrador (#219)', () => {
     await clearDraftPhotos(second, USER)
     expect(await second.keys()).toEqual([])
   })
+
+  it('en IndexedDB, dos escrituras seguidas sin esperar (una foto, luego dos) quedan en su orden: la anterior no pisa a la siguiente (#367)', async () => {
+    // Como el formulario al preparar dos fotos: escribe la lista cada vez que
+    // cambia, sin esperar a la escritura anterior. La primera apertura de la
+    // base avisa tarde (un disco lento): sin la fila del almacén, la escritura
+    // de una foto terminaría después de la de dos y la pisaría.
+    const factory = new IDBFactory()
+    let opens = 0
+    const slowFirstOpen = {
+      open(name: string, version?: number) {
+        const request = factory.open(name, version)
+        opens += 1
+        if (opens === 1) {
+          // fake-indexeddb llama a request.onsuccess al avisar: devuelve null
+          // y el aviso de verdad llega 20 ms después.
+          let onSuccess: ((event: Event) => void) | null = null
+          Object.defineProperty(request, 'onsuccess', {
+            get: () => null,
+            set: (handler: (event: Event) => void) => {
+              onSuccess = handler
+            },
+          })
+          request.addEventListener('success', (event) => {
+            setTimeout(() => onSuccess?.call(request, event), 20)
+          })
+        }
+        return request
+      },
+    } as unknown as IDBFactory
+    const backend = createIndexedDbDraftPhotoBackend(() => slowFirstOpen)
+    const both = photos(2)
+    const one = { ...both, photos: both.photos.slice(0, 1) }
+    const written = await Promise.all([
+      writeDraftPhotos(backend, USER, one),
+      writeDraftPhotos(backend, USER, both),
+    ])
+    expect(written).toEqual([true, true])
+    const stored = (await backend.get(KEY)) as { photos: unknown[] }
+    expect(stored.photos).toHaveLength(2)
+  })
 })

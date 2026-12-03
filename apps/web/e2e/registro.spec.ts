@@ -37,6 +37,38 @@ async function elegirFotos(page: Page, archivos: string[]) {
   await expect(page.locator('.orki-gallery__item--preparing')).toHaveCount(0)
 }
 
+/**
+ * Cuántas fotos guarda en IndexedDB (orki-registro) el borrador que más tiene;
+ * -1 si no se puede leer.
+ */
+function fotosEnElBorrador(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const abrir = indexedDB.open('orki-registro', 1)
+        abrir.onupgradeneeded = () =>
+          abrir.result.createObjectStore('foto-pendiente')
+        abrir.onerror = () => resolve(-1)
+        abrir.onsuccess = () => {
+          const db = abrir.result
+          const todas = db
+            .transaction('foto-pendiente', 'readonly')
+            .objectStore('foto-pendiente')
+            .getAll()
+          todas.onsuccess = () => {
+            const fotos = (todas.result as { photos?: unknown }[]).map(
+              (entrada) =>
+                Array.isArray(entrada.photos) ? entrada.photos.length : 0,
+            )
+            resolve(Math.max(0, ...fotos))
+            db.close()
+          }
+          todas.onerror = () => resolve(-1)
+        }
+      }),
+  )
+}
+
 async function elegirTipo(page: Page, tipo: string) {
   await page
     .getByRole('group', { name: 'Tipo' })
@@ -46,8 +78,13 @@ async function elegirTipo(page: Page, tipo: string) {
 
 /** La miniatura de la tarjeta ya cargó del bucket (no es el marcador). */
 async function tarjetaConFoto(tarjeta: Locator) {
-  // La miniatura se pide cuando la tarjeta está cerca de la pantalla: en
-  // celular puede quedar más abajo, según lo que ocupen el aviso y las demás.
+  // La miniatura se pide solo cuando la tarjeta está a menos de 300 px de la
+  // pantalla (useNearViewport), a propósito. En celular la tarjeta nueva queda
+  // cerca de ese límite (en un Chromium con la pantalla del iPhone 15, a 756 px
+  // de arriba con 659 px de pantalla: le sobran 200 px), y la altura del aviso
+  // y de las tarjetas depende de las fuentes del motor. Llevarla a la vista
+  // hace que la comprobación no dependa de la maqueta. No tiene que ver con el
+  // borrador de fotos (#367): en WebKit las fotos no pasan por IndexedDB.
   await tarjeta.scrollIntoViewIfNeeded()
   await expect(tarjeta.getByRole('img')).not.toHaveAccessibleName('Sin foto')
   await expect(tarjeta.getByRole('img')).toHaveAttribute('src', /^blob:/)
@@ -182,6 +219,18 @@ test('registrar un nombre por validar con seis fotos, recargando a mitad', async
   )
 
   // La recarga: lo escrito y las fotos, en su orden, vuelven del borrador.
+  // Antes de recargar, las dos fotos tienen que estar ya en el borrador de
+  // IndexedDB (#367). Cada foto se ve en la galería en cuanto está preparada
+  // y su escritura en el borrador termina un poco después (medido en
+  // Chromium: de 1 a 15 ms, con la CPU frenada 10 veces; en Firefox no se pudo
+  // medir). Si la recarga llega en ese hueco, el navegador aborta la escritura
+  // de las dos fotos y al volver queda la anterior, la de una: así fallaba en
+  // el CI en Firefox («1 de 2»), según lo cargado que estuviera el runner, y
+  // así se reproduce en Chromium frenando IndexedDB. WebKit de Playwright no
+  // guarda Blob en IndexedDB (abajo): allí no hay nada que esperar.
+  if (browserName !== 'webkit') {
+    await expect.poll(() => fotosEnElBorrador(page)).toBe(2)
+  }
   await page.reload()
   await expect(
     page.getByText('Recuperamos lo que estabas escribiendo.'),

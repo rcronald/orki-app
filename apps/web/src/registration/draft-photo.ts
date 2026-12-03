@@ -11,7 +11,15 @@ import { PLANT_DRAFT_MAX_AGE_MS } from './draft.ts'
 // fotos (por ejemplo, al salir a otra app a buscar el nombre), al volver se
 // recuperan lo escrito y las fotos, en su orden. No cubre la recarga que
 // ocurre mientras la cámara está abierta: entonces la foto aún no llegó a la
-// página y hay que volver a tomarla; lo escrito sí se conserva.
+// página y hay que volver a tomarla; lo escrito sí se conserva. Tampoco la
+// que llega justo después de ver una foto en la galería (#367): la foto se
+// muestra en cuanto está preparada y la entrada con ella se escribe después
+// (PlantForm, al cambiar la lista); una recarga en ese hueco aborta la
+// escritura y al volver está la entrada anterior, sin esa foto. Medido en
+// Chromium: de 1 a 15 ms, y solo se pierde la última foto (con IndexedDB muy
+// lenta, también las anteriores aún en la fila). No se espera a guardarla
+// para mostrarla: sería frenar la galería por un hueco que una persona no
+// alcanza a recargar. Las e2e esperan a IndexedDB antes de recargar.
 //
 // - Una entrada por borrador, con hasta 6 fotos en orden (la primera será la
 //   principal), con la clave draftPhotoKey(usuario, id de planta): así, dejar
