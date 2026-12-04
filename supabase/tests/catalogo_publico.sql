@@ -167,7 +167,8 @@ select pruebas.iguales(
      from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and has_function_privilege('anon', p.oid, 'execute')),
-  'get_public_species, is_catalog_admin, list_public_genera, list_public_genus_species, '
+  'get_public_collector, get_public_plant, get_public_species, is_catalog_admin, is_public_plant_photo, '
+    || 'list_public_collection, list_public_collectors, list_public_genera, list_public_genus_species, '
     || 'normalize_search_text, requesting_user_id, search_public_species'
 );
 set local role anon;

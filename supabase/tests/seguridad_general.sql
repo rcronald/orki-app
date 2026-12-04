@@ -100,14 +100,25 @@ select pruebas.iguales(
   'ninguno'
 );
 
--- prueba: las políticas de Storage son para authenticated, una por orden y nunca para anon ni PUBLIC
--- Sin sesión no se lee ni se sube nada a Storage; "for all" mezclaría órdenes que la app
--- necesita por separado (leer no es borrar).
+-- prueba: las políticas de Storage son una por orden, nunca para PUBLIC, y para anon solo la lectura de colecciones públicas
+-- Sin sesión no se sube, reemplaza ni borra nada en Storage; "for all" mezclaría órdenes que
+-- la app necesita por separado (leer no es borrar). La única política de anon es
+-- plant_photos_select_public (#371): select de las fotos de colecciones públicas, decidido por
+-- public.is_public_plant_photo(). Cualquier otra política para anon o PUBLIC hace fallar esta
+-- prueba.
 select pruebas.iguales(
   'políticas de storage para anon o PUBLIC, o para todas las órdenes',
-  (select coalesce(string_agg(p.tablename || '.' || p.policyname, ', ' order by p.tablename, p.policyname), 'ninguna')
+  (select coalesce(string_agg(p.tablename || '.' || p.policyname || ':' || p.cmd || ':' || array_to_string(p.roles, ','),
+                              ', ' order by p.tablename, p.policyname), 'ninguna')
      from pg_policies p
      where p.schemaname = 'storage'
        and (p.roles && array['public', 'anon']::name[] or p.cmd = 'ALL')),
-  'ninguna'
+  'objects.plant_photos_select_public:SELECT:anon'
+);
+select pruebas.iguales(
+  'condición de la política de lectura pública de fotos',
+  (select regexp_replace(p.qual, '\s+', ' ', 'g')
+     from pg_policies p
+     where p.schemaname = 'storage' and p.tablename = 'objects' and p.policyname = 'plant_photos_select_public'),
+  '((bucket_id = ''plant-photos''::text) AND is_public_plant_photo(name))'
 );

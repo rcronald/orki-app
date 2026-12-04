@@ -75,12 +75,16 @@ select pruebas.iguales(
 );
 
 -- prueba: lista blanca de las funciones de public que anon puede ejecutar
--- Las cuatro del catálogo público (#231) y tres que no leen ninguna tabla. Una función nueva
--- para visitantes sin sesión se añade aquí en el mismo pull request.
+-- Las cuatro del catálogo público (#231), las cinco de las colecciones públicas (#371: cuatro de
+-- lectura e is_public_plant_photo(), que usa la política de lectura de fotos de anon) y tres
+-- que no leen ninguna tabla. Una función nueva para visitantes sin sesión se añade aquí en el
+-- mismo pull request.
 select pruebas.iguales(
   'funciones de public ejecutables por anon',
   pruebas.funciones_ejecutables('anon'),
-  'get_public_species(uuid), is_catalog_admin(), list_public_genera(integer,integer), '
+  'get_public_collector(text), get_public_plant(text,uuid), get_public_species(uuid), is_catalog_admin(), '
+    || 'is_public_plant_photo(text), list_public_collection(text,integer,integer), '
+    || 'list_public_collectors(integer,integer), list_public_genera(integer,integer), '
     || 'list_public_genus_species(uuid,integer,integer), normalize_search_text(text), requesting_user_id(), '
     || 'search_public_species(text,integer)'
 );
@@ -95,6 +99,8 @@ select pruebas.iguales(
     || 'add_plant_log_entry(uuid,plant_log_entry_type,text,text,text,text,boolean,uuid), '
     || 'add_species_name(uuid,text,species_name_type,text), '
     || 'catalog_summary(), '
+    || 'check_collection_slug(text), '
+    || 'collection_slug_problem(text), '
     || 'count_proposal_groups(), '
     || 'count_species_plants(uuid), '
     || 'create_catalog_genus(text,boolean), '
@@ -106,14 +112,19 @@ select pruebas.iguales(
     || 'delete_catalog_species(uuid), '
     || 'delete_genus_abbreviation(uuid), '
     || 'delete_species_name(uuid), '
+    || 'get_public_collector(text), '
+    || 'get_public_plant(text,uuid), '
     || 'get_public_species(uuid), '
     || 'is_catalog_admin(), '
     || 'is_pending_plant_photo(text), '
+    || 'is_public_plant_photo(text), '
     || 'link_proposal_group(text,uuid,uuid), '
     || 'list_catalog_genera(text,boolean,integer,integer), '
     || 'list_catalog_species(species_status,uuid,species_type,species_source,integer,uuid,uuid,boolean), '
     || 'list_plant_log_entries(uuid,plant_log_entry_type,timestamp with time zone,uuid,integer), '
     || 'list_proposal_groups(integer,integer), '
+    || 'list_public_collection(text,integer,integer), '
+    || 'list_public_collectors(integer,integer), '
     || 'list_public_genera(integer,integer), '
     || 'list_public_genus_species(uuid,integer,integer), '
     || 'mark_proposal_unidentifiable(text,uuid), '
@@ -168,7 +179,7 @@ select pruebas.iguales(
     || 'plant_log_entries authenticated DELETE,SELECT; '
     || 'plant_photos authenticated DELETE,SELECT; '
     || 'plants authenticated DELETE,SELECT; '
-    || 'profiles authenticated DELETE,INSERT,SELECT,UPDATE; '
+    || 'profiles authenticated DELETE,SELECT; '
     || 'species authenticated DELETE,INSERT,SELECT,UPDATE; '
     || 'species_merge_keys authenticated SELECT; '
     || 'species_names authenticated DELETE,INSERT,SELECT,UPDATE; '
@@ -195,7 +206,9 @@ select pruebas.iguales(
     || 'flower_lip_color, flower_pattern, flower_secondary_color, genus_id, id, location, nickname, notes, origin, '
     || 'photo_in_bloom, photo_path, species_id, status, thumbnail_path, type, updated_at, user_id); '
     || 'product_events authenticated INSERT(duration_ms, generated_offline, has_photo, id, name_pending, occurred_at, '
-    || 'result, type)'
+    || 'result, type); '
+    || 'profiles authenticated INSERT(id, preferred_language, public_name, public_since, public_slug); '
+    || 'profiles authenticated UPDATE(preferred_language, public_name, public_since, public_slug)'
 );
 
 -- prueba: toda vista de public tiene security_invoker = true

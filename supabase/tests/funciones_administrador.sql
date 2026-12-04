@@ -368,3 +368,38 @@ select pruebas.iguales(
     || 'prueba_lectura_sin_search_path(): la puede ejecutar anon (sin search_path vacío); '
     || 'prueba_lectura_volatile(): la puede ejecutar anon (es volatile)'
 );
+
+-- prueba: las funciones de la lista de colecciones públicas pueden leer plantas y perfiles, pero nada más
+-- Patrón de lectura pública de colecciones (#371): la lista cerrada de
+-- pruebas.funciones_de_colecciones_publicas() puede depender además de profiles, plants,
+-- plant_photos y plant_log_entries. Las funciones reales ya pasan la regla general (lo comprueba
+-- seguridad_general.sql). Aquí se sustituye una de ellas, con la misma firma, por otra que lee
+-- product_events: la regla la rechaza, aunque esté en la lista.
+select pruebas.iguales(
+  'qué incumplen las funciones reales',
+  (select coalesce(string_agg(f || ': ' || pruebas.incumple_lectura_publica_de_colecciones(f::regprocedure), '; '), 'nada')
+     from unnest(pruebas.funciones_de_colecciones_publicas()) f
+     where pruebas.incumple_lectura_publica_de_colecciones(f::regprocedure) is not null),
+  'nada'
+);
+select pruebas.comprobar(
+  'con el patrón del catálogo, en cambio, las funciones reales lo incumplen',
+  pruebas.incumple_lectura_publica('public.get_public_collector(text)'::regprocedure) like 'depende de%table profiles%'
+);
+drop function public.get_public_collector(text);
+create function public.get_public_collector(target_slug text)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+begin atomic
+  select count(*) from public.product_events e where e.user_id = get_public_collector.target_slug; end;
+revoke all on function public.get_public_collector(text) from public, service_role;
+grant execute on function public.get_public_collector(text) to anon, authenticated;
+select pruebas.iguales(
+  'funciones expuestas sin el patrón',
+  pruebas.funciones_definer_expuestas(),
+  'get_public_collector(text): la puede ejecutar anon (depende de table product_events); '
+    || 'get_public_collector(text): la puede ejecutar authenticated sin llamar primero a private.require_catalog_admin()'
+);
