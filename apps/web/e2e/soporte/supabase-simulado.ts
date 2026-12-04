@@ -78,6 +78,17 @@ import {
 // (la respuesta perdida). El listado de Storage devuelve, como el real, solo
 // el primer nivel de una carpeta y las subcarpetas sin id.
 //
+// Colecciones públicas (#371, #372, #373): las columnas públicas de profiles
+// (`perfilesPublicos`) con las reglas de la migración 20261203100000 que
+// importan a la app (limpieza del nombre y la dirección, la fecha que pone
+// la base al activar, formato, palabras reservadas, unicidad 23505 y nombre
+// válido 23514), check_collection_slug (solo con sesión) y las cuatro
+// funciones de lectura, que responden con o sin token y quedan en
+// `llamadasPublicas`. Sin sesión, Storage deja descargar las fotos (de la
+// galería o de la bitácora) de las plantas activas de una colección pública,
+// como la política plant_photos_select_public; `publicar()` hace pública la
+// colección de cualquier persona para preparar una prueba.
+//
 // Cualquier petición que no sepa responder queda en `sinSimular` y recibe un
 // 501: la prueba falla al terminar (fixtures.ts), así un cambio de la app que
 // pida algo nuevo no pasa desapercibido.
@@ -90,6 +101,106 @@ const FUNCIONES_PUBLICAS = new Set([
   'list_public_genera',
   'list_public_genus_species',
   'get_public_species',
+])
+
+/** Funciones de las colecciones públicas (#371): las puede llamar anon. */
+const FUNCIONES_DE_COLECCIONES = new Set([
+  'list_public_collectors',
+  'get_public_collector',
+  'list_public_collection',
+  'get_public_plant',
+])
+
+/** Las palabras reservadas de collection_slug_problem() (#371). */
+const DIRECCIONES_RESERVADAS = new Set([
+  'acerca',
+  'admin',
+  'administracion',
+  'administrador',
+  'administradora',
+  'api',
+  'app',
+  'ayuda',
+  'buscar',
+  'busqueda',
+  'catalogo',
+  'coleccion',
+  'colecciones',
+  'coleccionista',
+  'coleccionistas',
+  'configuracion',
+  'contacto',
+  'creditos',
+  'cuenta',
+  'diagnostico',
+  'editar',
+  'equipo',
+  'inicio',
+  'iniciar-sesion',
+  'login',
+  'logout',
+  'moderacion',
+  'moderador',
+  'muestra',
+  'nueva',
+  'nuevo',
+  'null',
+  'oficial',
+  'orki',
+  'orqui',
+  'orqui-app',
+  'orquiapp',
+  'pagina',
+  'perfil',
+  'privacidad',
+  'registro',
+  'root',
+  'salir',
+  'sistema',
+  'soporte',
+  'staff',
+  'terminos',
+  'undefined',
+  'usuario',
+  'usuarios',
+  'www',
+  'ya-la-tengo',
+])
+
+/** Qué falla de una dirección, como collection_slug_problem(); null si vale. */
+function problemaDeDireccion(
+  direccion: string | null,
+): 'invalid' | 'reserved' | null {
+  if (direccion === null) return null
+  if (
+    direccion.length < 3 ||
+    direccion.length > 30 ||
+    !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(direccion)
+  ) {
+    return 'invalid'
+  }
+  return DIRECCIONES_RESERVADAS.has(direccion) ? 'reserved' : null
+}
+
+/** Las columnas públicas de una fila de profiles (#371). */
+export interface PerfilPublico {
+  public_name: string | null
+  public_slug: string | null
+  public_since: string | null
+}
+
+const PERFIL_PRIVADO: PerfilPublico = {
+  public_name: null,
+  public_slug: null,
+  public_since: null,
+}
+
+/** Columnas de profiles que authenticated puede cambiar (#371). */
+const COLUMNAS_EDITABLES_DE_PERFIL = new Set([
+  'preferred_language',
+  'public_name',
+  'public_slug',
+  'public_since',
 ])
 
 const FIXTURES = path.resolve(
@@ -450,6 +561,8 @@ export class SupabaseSimulado {
   readonly datos: Catalogo = catalogoInicial()
   readonly archivos = new Map<string, Archivo>()
   readonly perfiles = new Set<string>()
+  /** Las columnas públicas de cada perfil (#371); sin entrada, privada. */
+  readonly perfilesPublicos = new Map<string, PerfilPublico>()
   readonly eventos: EventoDeProducto[] = []
   /** Filas de plant_photos. */
   fotos: FotoDePlanta[] = []
@@ -477,6 +590,29 @@ export class SupabaseSimulado {
   private reloj = Date.parse('2026-11-21T15:00:00.000Z')
   /** Último número de identificador por usuario y prefijo (#264). */
   private readonly contadoresDeCodigo = new Map<string, number>()
+
+  /**
+   * Hace pública la colección de `usuario` (crea su perfil si no lo tenía),
+   * como si la hubiera activado desde su cuenta.
+   */
+  publicar(
+    usuario: string,
+    nombre: string,
+    direccion: string,
+    desde = '2026-12-01T15:00:00.000Z',
+  ): void {
+    this.perfiles.add(usuario)
+    this.perfilesPublicos.set(usuario, {
+      public_name: nombre,
+      public_slug: direccion,
+      public_since: desde,
+    })
+  }
+
+  /** Las columnas públicas del perfil de `usuario`. */
+  perfilPublicoDe(usuario: string): PerfilPublico {
+    return this.perfilesPublicos.get(usuario) ?? PERFIL_PRIVADO
+  }
 
   /** Plantas de una persona, para comprobar lo que guardó la app. */
   plantasDe(usuario: string): Planta[] {
@@ -700,6 +836,16 @@ export class SupabaseSimulado {
         this.perfiles.add(yo.usuario)
         return vacia(201)
       }
+      case 'GET profiles':
+      case 'PATCH profiles':
+        return this.perfilPropio(
+          metodo,
+          coincide,
+          parametros,
+          cabeceras,
+          request,
+          yo,
+        )
       case 'GET genera': {
         const select = parametros.get('select') ?? ''
         return filas(
@@ -818,6 +964,102 @@ export class SupabaseSimulado {
         .filter((n) => n.species_id === especie.id)
         .map(({ id, name, type, language }) => ({ id, name, type, language })),
     }
+  }
+
+  /**
+   * El perfil propio (#371): leer las columnas públicas y cambiarlas, con
+   * "Cada usuario lee/actualiza su perfil", los permisos por columna, el
+   * disparador clean_public_profile y las restricciones de la tabla.
+   */
+  private perfilPropio(
+    metodo: string,
+    coincide: (fila: Record<string, unknown>) => boolean,
+    parametros: URLSearchParams,
+    cabeceras: Record<string, string>,
+    request: Request,
+    yo: Identidad,
+  ): Respuesta {
+    if (yo.usuario === null) return sinPermiso()
+    const usuario = yo.usuario
+    const fila = () => ({
+      id: usuario,
+      ...this.perfilPublicoDe(usuario),
+    })
+    const mio = this.perfiles.has(usuario) && coincide(fila())
+    const select = parametros.get('select')
+    if (metodo === 'GET') {
+      return filas(mio ? [columnas(fila(), select)] : [], cabeceras)
+    }
+    const cambios = (request.postDataJSON() ?? {}) as Record<string, unknown>
+    if (
+      Object.keys(cambios).some(
+        (columna) => !COLUMNAS_EDITABLES_DE_PERFIL.has(columna),
+      )
+    ) {
+      return errorPostgrest(
+        403,
+        '42501',
+        'permission denied for table profiles (simulado)',
+      )
+    }
+    if (!mio) return filas([], cabeceras)
+    const antes = this.perfilPublicoDe(usuario)
+    const texto = (valor: unknown) => (typeof valor === 'string' ? valor : null)
+    const nombre =
+      'public_name' in cambios
+        ? texto(cambios.public_name)?.trim().replace(/\s+/g, ' ') || null
+        : antes.public_name
+    const direccion =
+      'public_slug' in cambios
+        ? texto(cambios.public_slug)?.trim().toLowerCase() || null
+        : antes.public_slug
+    const pedida =
+      'public_since' in cambios ? cambios.public_since : antes.public_since
+    const desde =
+      pedida === null || pedida === undefined
+        ? null
+        : (antes.public_since ?? this.ahora())
+    const rechazo = (status: number, codigo: string, restriccion: string) =>
+      errorPostgrest(
+        status,
+        codigo,
+        codigo === '23505'
+          ? `duplicate key value violates unique constraint "${restriccion}"`
+          : `new row for relation "profiles" violates check constraint "${restriccion}"`,
+      )
+    if (
+      nombre !== null &&
+      ([...nombre].length < 2 ||
+        [...nombre].length > 40 ||
+        !/[\p{L}\p{N}]/u.test(nombre))
+    ) {
+      return rechazo(400, '23514', 'profiles_public_name_valid')
+    }
+    const problema = problemaDeDireccion(direccion)
+    if (problema === 'invalid') {
+      return rechazo(400, '23514', 'profiles_public_slug_format')
+    }
+    if (problema === 'reserved') {
+      return rechazo(400, '23514', 'profiles_public_slug_not_reserved')
+    }
+    if (
+      direccion !== null &&
+      [...this.perfilesPublicos].some(
+        ([otro, perfil]) =>
+          otro !== usuario && perfil.public_slug === direccion,
+      )
+    ) {
+      return rechazo(409, '23505', 'profiles_public_slug_key')
+    }
+    if (desde !== null && (nombre === null || direccion === null)) {
+      return rechazo(400, '23514', 'profiles_public_requires_name_and_slug')
+    }
+    this.perfilesPublicos.set(usuario, {
+      public_name: nombre,
+      public_slug: direccion,
+      public_since: desde,
+    })
+    return filas([columnas(fila(), select)], cabeceras)
   }
 
   private plantas(
@@ -1582,6 +1824,234 @@ export class SupabaseSimulado {
     }
   }
 
+  /** La persona con la colección pública en esa dirección, o undefined. */
+  private duenaPublica(direccion: unknown): string | undefined {
+    const buscada =
+      typeof direccion === 'string' ? direccion.trim().toLowerCase() : ''
+    return [...this.perfilesPublicos].find(
+      ([usuario, perfil]) =>
+        this.perfiles.has(usuario) &&
+        perfil.public_since !== null &&
+        perfil.public_slug === buscada,
+    )?.[0]
+  }
+
+  /** Plantas activas de una persona, de la más reciente a la más antigua. */
+  private activasDe(usuario: string): Planta[] {
+    return this.datos.plantas
+      .filter((p) => p.user_id === usuario && p.status === 'active')
+      .sort(
+        (a, b) =>
+          b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
+      )
+  }
+
+  /** Fotos de una planta en orden (la principal primero). */
+  private fotosOrdenadas(plantaId: string): FotoDePlanta[] {
+    return this.fotos
+      .filter((foto) => foto.plant_id === plantaId)
+      .sort((a, b) => a.position - b.position)
+  }
+
+  /**
+   * ¿Puede anon leer esta ruta? Como is_public_plant_photo(): de una persona
+   * con la colección pública, de una planta suya activa, y exactamente la
+   * foto o la miniatura de una de sus fotos o de un registro de su bitácora.
+   */
+  private esFotoPublica(ruta: string): boolean {
+    const [usuario, plantaId] = ruta.split('/')
+    if (this.perfilPublicoDe(usuario).public_since === null) return false
+    const planta = this.datos.plantas.find(
+      (p) =>
+        p.id === plantaId && p.user_id === usuario && p.status === 'active',
+    )
+    if (!planta) return false
+    return (
+      this.fotos.some(
+        (f) =>
+          f.plant_id === planta.id &&
+          (f.photo_path === ruta || f.thumbnail_path === ruta),
+      ) ||
+      this.registros.some(
+        (r) =>
+          r.plant_id === planta.id &&
+          (r.photo_path === ruta || r.thumbnail_path === ruta),
+      )
+    )
+  }
+
+  /**
+   * Colecciones públicas (#371): las cuatro funciones de lectura, con sus
+   * topes y su paginación (desde 1; más allá de la última, la última), solo
+   * de las colecciones públicas y sus plantas activas, sin user_id. Una
+   * dirección que no existe y una privada dan lo mismo: ninguna fila.
+   */
+  private coleccionesPublicas(
+    nombre: string,
+    argumentos: Record<string, unknown>,
+  ): Respuesta {
+    const tope = (valor: unknown, porDefecto: number) => {
+      const n = Math.trunc(Number(valor))
+      return Number.isFinite(n) && n > 0 ? Math.min(n, 100) : porDefecto
+    }
+    const pagina = (valor: unknown, paginas: number) => {
+      const n = Math.trunc(Number(valor))
+      return Math.min(Math.max(1, paginas), Number.isFinite(n) && n > 0 ? n : 1)
+    }
+    const especie = (id: string | null) =>
+      this.datos.especies.find((e) => e.id === id)
+    const genero = (id: string) => this.datos.generos.find((g) => g.id === id)
+    const datosDePlanta = (p: Planta) => {
+      const e = especie(p.species_id)
+      return {
+        id: p.id,
+        code: p.code ?? null,
+        display_name: e?.scientific_name ?? p.entered_name,
+        entered_name: p.entered_name,
+        species_id: e?.id ?? null,
+        scientific_name: e?.scientific_name ?? null,
+        genus_id: p.genus_id,
+        genus_name: genero(p.genus_id)?.name ?? '',
+        type: p.type,
+        validation: p.validation,
+        acquired_on: p.acquired_on,
+        origin: p.origin,
+        location: p.location,
+        nickname: p.nickname,
+        notes: p.notes ?? null,
+        flower_color: p.flower_color,
+        flower_secondary_color: p.flower_secondary_color ?? null,
+        flower_lip_color: p.flower_lip_color ?? null,
+        flower_pattern: p.flower_pattern ?? null,
+        flower_color_detail: p.flower_color_detail ?? null,
+        created_at: p.created_at,
+        updated_at: p.updated_at,
+      }
+    }
+    switch (nombre) {
+      case 'list_public_collectors': {
+        const tamano = tope(argumentos.page_size, 24)
+        const lista = [...this.perfilesPublicos]
+          .filter(
+            ([usuario, perfil]) =>
+              this.perfiles.has(usuario) &&
+              perfil.public_since !== null &&
+              this.activasDe(usuario).length > 0,
+          )
+          .sort(([, a], [, b]) => {
+            const x = normalizar(a.public_name ?? '')
+            const y = normalizar(b.public_name ?? '')
+            return x < y
+              ? -1
+              : x > y
+                ? 1
+                : (a.public_slug ?? '').localeCompare(b.public_slug ?? '')
+          })
+        const actual = pagina(
+          argumentos.page_number,
+          Math.ceil(lista.length / tamano),
+        )
+        return json(
+          lista
+            .slice((actual - 1) * tamano, actual * tamano)
+            .map(([usuario, perfil]) => {
+              const activas = this.activasDe(usuario)
+              const muestra = activas
+                .map((p) => this.fotosOrdenadas(p.id)[0])
+                .find((foto) => foto !== undefined)
+              return {
+                display_name: perfil.public_name,
+                slug: perfil.public_slug,
+                plant_count: activas.length,
+                sample_thumbnail_path: muestra?.thumbnail_path ?? null,
+                total_count: lista.length,
+                current_page: actual,
+              }
+            }),
+        )
+      }
+      case 'get_public_collector': {
+        const usuario = this.duenaPublica(argumentos.target_slug)
+        if (usuario === undefined) return json([])
+        const perfil = this.perfilPublicoDe(usuario)
+        return json([
+          {
+            display_name: perfil.public_name,
+            slug: perfil.public_slug,
+            plant_count: this.activasDe(usuario).length,
+          },
+        ])
+      }
+      case 'list_public_collection': {
+        const usuario = this.duenaPublica(argumentos.target_slug)
+        if (usuario === undefined) return json([])
+        const activas = this.activasDe(usuario)
+        const tamano = tope(argumentos.page_size, 48)
+        const actual = pagina(
+          argumentos.page_number,
+          Math.ceil(activas.length / tamano),
+        )
+        return json(
+          activas.slice((actual - 1) * tamano, actual * tamano).map((p) => {
+            const fotos = this.fotosOrdenadas(p.id)
+            return {
+              ...datosDePlanta(p),
+              photo_path: fotos[0]?.photo_path ?? null,
+              thumbnail_path: fotos[0]?.thumbnail_path ?? null,
+              main_photo_in_bloom: fotos[0]?.in_bloom ?? null,
+              photo_count: fotos.length,
+              total_count: activas.length,
+              current_page: actual,
+            }
+          }),
+        )
+      }
+      case 'get_public_plant': {
+        const usuario = this.duenaPublica(argumentos.target_slug)
+        const planta =
+          usuario === undefined
+            ? undefined
+            : this.activasDe(usuario).find(
+                (p) => p.id === argumentos.target_plant_id,
+              )
+        if (usuario === undefined || planta === undefined) return json([])
+        const perfil = this.perfilPublicoDe(usuario)
+        const e = especie(planta.species_id)
+        const registros = this.registrosDe(planta.id)
+        return json([
+          {
+            ...datosDePlanta(planta),
+            species_characteristics: e?.characteristics ?? null,
+            genus_details: genero(planta.genus_id)?.details ?? null,
+            photos: this.fotosOrdenadas(planta.id).map((f) => ({
+              photo_path: f.photo_path,
+              thumbnail_path: f.thumbnail_path,
+              in_bloom: f.in_bloom,
+              taken_at: f.taken_at,
+              note: f.note,
+              position: f.position,
+            })),
+            log_entries: registros.slice(0, 100).map((r) => ({
+              id: r.id,
+              type: r.type,
+              title: r.title,
+              description: r.description,
+              photo_path: r.photo_path,
+              thumbnail_path: r.thumbnail_path,
+              in_bloom: r.in_bloom,
+              created_at: r.created_at,
+            })),
+            log_entry_count: registros.length,
+            collector_name: perfil.public_name,
+            collector_slug: perfil.public_slug,
+          },
+        ])
+      }
+      default:
+        throw new Error(`función de colecciones sin simular: ${nombre}`)
+    }
+  }
+
   private rpc(
     nombre: string,
     argumentos: Record<string, unknown>,
@@ -1595,7 +2065,34 @@ export class SupabaseSimulado {
       })
       return this.catalogoPublico(nombre, argumentos)
     }
+    if (FUNCIONES_DE_COLECCIONES.has(nombre)) {
+      this.llamadasPublicas.push({
+        funcion: nombre,
+        conToken: yo.usuario !== null,
+      })
+      return this.coleccionesPublicas(nombre, argumentos)
+    }
     switch (nombre) {
+      case 'check_collection_slug': {
+        if (yo.usuario === null) return sinPermiso()
+        const direccion =
+          typeof argumentos.candidate === 'string'
+            ? argumentos.candidate.trim().toLowerCase() || null
+            : null
+        const problema =
+          direccion === null ? 'invalid' : problemaDeDireccion(direccion)
+        if (problema !== null) return json(problema)
+        const duena = [...this.perfilesPublicos].find(
+          ([, perfil]) => perfil.public_slug === direccion,
+        )?.[0]
+        return json(
+          duena === undefined
+            ? 'available'
+            : duena === yo.usuario
+              ? 'own'
+              : 'taken',
+        )
+      }
       case 'search_species': {
         // Desde el #231, solo con sesión: sin ella, search_public_species.
         if (yo.usuario === null) return sinPermiso()
@@ -2135,7 +2632,32 @@ export class SupabaseSimulado {
         },
       }
     }
-    if (yo.usuario === null) return errorDeStorage(401, 'InvalidJWT')
+    // storage-js descarga con object/<bucket>/<ruta> (con la sesión) o, en
+    // otras versiones, con object/authenticated/<bucket>/<ruta>.
+    const descarga = /^object\/(?:authenticated\/)?plant-photos\/(.+)$/.exec(
+      ruta,
+    )
+    // Colecciones públicas (#371): con o sin sesión, las fotos de las
+    // plantas activas de una colección pública.
+    if (metodo === 'GET' && descarga) {
+      const archivo = decodeURIComponent(descarga[1])
+      const guardado = this.archivos.get(archivo)
+      if (guardado && this.esFotoPublica(archivo)) {
+        return {
+          status: 200,
+          body: guardado.bytes,
+          headers: { 'content-type': guardado.tipo },
+        }
+      }
+    }
+    if (yo.usuario === null) {
+      // anon sin política que le deje leer: Storage responde como si no
+      // existiera.
+      if (metodo === 'GET' && descarga) {
+        return errorDeStorage(400, 'NoSuchKey')
+      }
+      return errorDeStorage(401, 'InvalidJWT')
+    }
     const propia = (archivo: string) => archivo.startsWith(`${yo.usuario}/`)
     const esAdmin = yo.rol === 'catalog_admin'
 
@@ -2148,11 +2670,6 @@ export class SupabaseSimulado {
       return json({ Id: archivo, Key: `plant-photos/${archivo}` })
     }
 
-    // storage-js descarga con object/<bucket>/<ruta> (con la sesión) o, en
-    // otras versiones, con object/authenticated/<bucket>/<ruta>.
-    const descarga = /^object\/(?:authenticated\/)?plant-photos\/(.+)$/.exec(
-      ruta,
-    )
     if (metodo === 'GET' && descarga) {
       const archivo = decodeURIComponent(descarga[1])
       if (!propia(archivo) && !esAdmin) {

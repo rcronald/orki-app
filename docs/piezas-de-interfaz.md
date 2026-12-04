@@ -49,7 +49,8 @@ ruta dentro de `AppShell` la lleva.
   pestaña «Mi colección» con `aria-current="page"` en `/coleccion`, sus hijas
   y `/ya-la-tengo` (`PATHS.ownershipCheck`, la ruta propuesta del #209; si
   usas otra, avisa: está en `COLLECTION_AREA` de `AppBar.tsx`), pestaña
-  «Catálogo» (#232, icono `book-open`) en todo `/catalogo`, y el menú
+  «Catálogo» (#232, icono `book-open`) en todo `/catalogo`, «Coleccionistas»
+  (#373, icono `user`, desde 900 px) en todo `/coleccionistas`, y el menú
   «Tu cuenta» (foto o iniciales; «Tu cuenta», «Administración» solo con
   `catalog_admin`, «Cerrar sesión»).
 - Hasta 720 px, el logotipo es solo la flor (`Logo variant="compact"`, un

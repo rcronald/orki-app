@@ -19,6 +19,11 @@ interface PlantCardProps {
   plant: CollectionPlant
   view: InventoryView
   headingLevel: 2 | 3
+  /**
+   * Colecciones públicas (#373): la tarjeta en lectura, que lleva a esta
+   * dirección (la ficha pública) y no tiene acciones.
+   */
+  publicPath?: string
 }
 
 // Tarjeta de una planta del inventario (CollectionCard, #208): foto o el
@@ -43,12 +48,13 @@ export const PlantCard = memo(function PlantCard({
   plant,
   view,
   headingLevel,
+  publicPath,
 }: PlantCardProps) {
   const ref = useRef<HTMLElement>(null)
   const [preview, setPreview] = useState<'detail' | 'bloom' | null>(null)
   const photo = usePlantThumbnail(plant, ref)
   const status = plantValidationStatus(plant)
-  const detailPath = plantDetailPath(plant.id)
+  const detailPath = publicPath ?? plantDetailPath(plant.id)
   return (
     <>
       <CollectionCard
@@ -82,36 +88,38 @@ export const PlantCard = memo(function PlantCard({
         photo={photo}
         photoCount={plant.photoCount}
         actions={
-          <MenuButton
-            hideChevron
-            className="z-[3] shrink-[0]"
-            buttonClassName="grid size-[44px] min-h-[44px] place-items-center p-[0]"
-            popupClassName="min-w-[0] max-w-[min(200px,calc(50vw_-_var(--space-6)))]"
-            items={[
-              {
-                kind: 'action',
-                label: 'Ver detalle de especie',
-                icon: 'book-open',
-                onSelect: () => setPreview('detail'),
-              },
-              {
-                kind: 'action',
-                label: 'Ver floración de especie',
-                icon: 'flower',
-                onSelect: () => setPreview('bloom'),
-              },
-            ]}
-          >
-            <span aria-hidden="true" className="text-[24px]">
-              ⋮
-            </span>
-            <span className="sr-only">Opciones de {plant.displayName}</span>
-          </MenuButton>
+          publicPath === undefined && (
+            <MenuButton
+              hideChevron
+              className="z-[3] shrink-[0]"
+              buttonClassName="grid size-[44px] min-h-[44px] place-items-center p-[0]"
+              popupClassName="min-w-[0] max-w-[min(200px,calc(50vw_-_var(--space-6)))]"
+              items={[
+                {
+                  kind: 'action',
+                  label: 'Ver detalle de especie',
+                  icon: 'book-open',
+                  onSelect: () => setPreview('detail'),
+                },
+                {
+                  kind: 'action',
+                  label: 'Ver floración de especie',
+                  icon: 'flower',
+                  onSelect: () => setPreview('bloom'),
+                },
+              ]}
+            >
+              <span aria-hidden="true" className="text-[24px]">
+                ⋮
+              </span>
+              <span className="sr-only">Opciones de {plant.displayName}</span>
+            </MenuButton>
+          )
         }
         renderName={(name: ReactNode) => (
           <Link
             to={detailPath}
-            state={FROM_INVENTORY}
+            state={publicPath === undefined ? FROM_INVENTORY : undefined}
             className="orki-card__link"
           >
             {name}

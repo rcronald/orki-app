@@ -55,10 +55,76 @@ export const ACCOUNT_TEXT = {
   pendingKeep: 'Seguir usando orqui.app',
 } as const
 
+/** Textos del bloque «Colección pública» de la cuenta (#372). */
+export const PUBLIC_TEXT = {
+  heading: 'Colección pública',
+  switchLabel: 'Mostrar mi colección a cualquiera',
+  privateText: 'Tu colección es privada: solo la ves tú.',
+  publicText: (since: string) =>
+    `Tu colección es pública desde el ${since}. Cualquiera puede verla, sin cuenta, en esta dirección:`,
+  disclosureTitle: 'Qué podrá ver cualquiera, sin cuenta',
+  disclosure:
+    'Tu nombre público y todas tus plantas activas con todos sus datos: identificador, nombre, especie, género, tipo, color de la flor, apodo, fecha de adquisición, todas sus fotos (con su fecha, su nota y si estaba en flor), notas, ubicación, origen y bitácora, con sus fotos. Nadie podrá cambiar nada.',
+  notShown:
+    'No se muestran tu correo, tu cuenta de acceso ni las plantas perdidas o regaladas.',
+  name: 'Nombre público',
+  nameHint: 'Así te verán los demás. De 2 a 40 caracteres.',
+  nameInvalid:
+    'Escribe un nombre de 2 a 40 caracteres, con alguna letra o número.',
+  slug: 'Dirección de tu colección',
+  slugHint: (slug: string) => `Tu enlace: orqui.app/coleccionistas/${slug}`,
+  slugRules:
+    'Solo letras minúsculas sin tildes, números y guiones, de 3 a 30 caracteres.',
+  slugChecking: 'Comprobando si la dirección está libre…',
+  slugAvailable: 'La dirección está libre.',
+  slugOwn: 'Es tu dirección.',
+  slugTaken: 'Esa dirección ya la usa otra persona. Prueba con otra.',
+  slugReserved: 'Esa dirección está reservada. Prueba con otra.',
+  slugInvalid:
+    'Esa dirección no vale: solo letras minúsculas sin tildes, números y guiones, de 3 a 30 caracteres.',
+  slugChangeWarning:
+    'Si cambias la dirección, el enlace anterior dejará de funcionar.',
+  publish: 'Hacer pública mi colección',
+  publishing: 'Publicando…',
+  cancel: 'Cancelar',
+  editDetails: 'Cambiar nombre o dirección',
+  saveChanges: 'Guardar cambios',
+  saving: 'Guardando…',
+  published: 'Tu colección ya es pública.',
+  saved: 'Cambios guardados.',
+  view: 'Ver mi colección pública',
+  copy: 'Copiar enlace',
+  copied: 'Enlace copiado.',
+  copyFailed: 'No se pudo copiar. Puedes copiar la dirección de arriba.',
+  unpublishTitle: '¿Dejar de mostrar tu colección?',
+  unpublishDescription:
+    'Tu colección volverá a ser privada. Los enlaces a ella y a sus plantas dejarán de funcionar y sus fotos ya no se podrán ver. Se guardan tu nombre público y tu dirección para cuando quieras volver a mostrarla.',
+  unpublishConfirm: 'Dejar de mostrarla',
+  unpublishBusy: 'Retirando…',
+  unpublished: 'Tu colección vuelve a ser privada.',
+  loading: 'Cargando tu colección pública…',
+  loadFailed: 'No se pudo cargar si tu colección es pública.',
+  retry: 'Volver a intentarlo',
+  readOnly: {
+    offline:
+      'Sin conexión: para ver o cambiar tu colección pública hace falta conexión.',
+    unverified:
+      'No se pudo confirmar tu sesión: para ver o cambiar tu colección pública hace falta conexión y la sesión confirmada.',
+  },
+  failure: {
+    offline: 'Sin conexión: no se guardó nada. Lo que escribiste sigue aquí.',
+    'session-ended':
+      'Tu sesión terminó: no se guardó nada. Vuelve a iniciar sesión.',
+    failed:
+      'Hubo un fallo al guardar: no se guardó nada. Lo que escribiste sigue aquí; vuelve a intentarlo.',
+  },
+} as const
+
 export const DIALOG_TEXT = {
   title: '¿Eliminar tu cuenta?',
   intro: 'Se borrará todo lo tuyo en orqui.app:',
   items: [
+    'Tu colección pública, si la tienes: deja de verse en cuanto empieza la eliminación, y su nombre y su dirección se borran con tu perfil.',
     'Tus plantas, con todos sus detalles (identificador, nombre, género, tipo, fecha de adquisición, origen, ubicación, apodo, color de la flor, estado y notas).',
     'Las fotos de tus plantas y sus miniaturas, con su orden, la fecha de la foto, su nota y si la planta estaba en floración.',
     'La bitácora de tus plantas: todos sus registros, con su tipo de actividad, su título, su descripción, su foto y si observaste floración.',
@@ -79,6 +145,7 @@ export const DIALOG_TEXT = {
 } as const
 
 export const STEP_LABEL: Record<DeletionStep, string> = {
+  publication: 'Retirar tu colección pública',
   photos: 'Borrar tus fotos',
   plants: 'Borrar tus plantas',
   profile: 'Borrar tu perfil',
@@ -86,6 +153,7 @@ export const STEP_LABEL: Record<DeletionStep, string> = {
 }
 
 const STEP_RUNNING: Record<DeletionStep, string> = {
+  publication: 'retirando tu colección pública…',
   photos: 'borrando tus fotos…',
   plants: 'borrando tus plantas…',
   profile: 'borrando tu perfil…',
@@ -101,13 +169,14 @@ export const STEP_STATE_TEXT: Record<StepState, string> = {
   failed: 'no se pudo',
 }
 
-/** "Paso 2 de 4: borrando tus plantas…" */
+/** "Paso 3 de 5: borrando tus plantas…" */
 export function runningText(step: DeletionStep): string {
   const index = DELETION_STEPS.indexOf(step) + 1
   return `Paso ${index} de ${DELETION_STEPS.length}: ${STEP_RUNNING[step]}`
 }
 
 const STEP_FAILED: Record<DeletionStep, string> = {
+  publication: 'No se pudo retirar tu colección pública.',
   photos: 'No se pudieron borrar tus fotos.',
   plants: 'No se pudieron borrar tus plantas.',
   profile: 'No se pudo borrar tu perfil.',
@@ -126,9 +195,10 @@ const REASON_TEXT: Record<DeletionFailureReason, string> = {
 
 const DONE_TEXT: Record<number, string> = {
   0: 'No se borró nada: tus fotos, tus plantas, tu perfil y tu cuenta siguen igual.',
-  1: 'Tus fotos ya se borraron; tus plantas, tu perfil y tu cuenta siguen.',
-  2: 'Tus fotos y tus plantas ya se borraron; tu perfil y tu cuenta siguen.',
-  3: 'Tus fotos, tus plantas y tu perfil ya se borraron; solo queda tu cuenta de acceso, vacía.',
+  1: 'Nada de tu colección se ve ya en público. Tus fotos, tus plantas, tu perfil y tu cuenta siguen.',
+  2: 'Nada de tu colección se ve ya en público y tus fotos ya se borraron; tus plantas, tu perfil y tu cuenta siguen.',
+  3: 'Nada de tu colección se ve ya en público y tus fotos y tus plantas ya se borraron; tu perfil y tu cuenta siguen.',
+  4: 'Tus fotos, tus plantas y tu perfil ya se borraron; solo queda tu cuenta de acceso, vacía.',
 }
 
 /** Contacto para pedir la eliminación de la cuenta a mano. */

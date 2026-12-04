@@ -59,6 +59,10 @@ const NOW = new Date()
 
 const order: string[] = []
 const dataEffects = {
+  unpublishCollection: (userId: string) => {
+    order.push(`publication:${userId}`)
+    return Promise.resolve()
+  },
   deletePhotos: (userId: string) => {
     order.push(`photos:${userId}`)
     return Promise.resolve()

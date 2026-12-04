@@ -25,6 +25,7 @@ function fakeEffects(failing: Partial<Record<DeletionStep, Error>> = {}) {
     return Promise.resolve()
   }
   const effects: AccountDeletionEffects = {
+    unpublishCollection: step('publication'),
     deletePhotos: step('photos'),
     deletePlants: step('plants'),
     deleteProfile: step('profile'),
@@ -34,7 +35,7 @@ function fakeEffects(failing: Partial<Record<DeletionStep, Error>> = {}) {
 }
 
 describe('deleteAccountAndData', () => {
-  it('borra fotos, plantas, perfil y cuenta, en ese orden', async () => {
+  it('retira la colección pública y borra fotos, plantas, perfil y cuenta, en ese orden', async () => {
     const { effects, calls } = fakeEffects()
     const started: DeletionStep[] = []
     const done: DeletionStep[] = []
@@ -49,6 +50,7 @@ describe('deleteAccountAndData', () => {
 
     expect(result).toEqual({ ok: true })
     expect(calls).toEqual([
+      `publication:${USER}`,
       `photos:${USER}`,
       `plants:${USER}`,
       `profile:${USER}`,
@@ -164,7 +166,7 @@ describe('deleteAccountAndData', () => {
       step: 'account',
       reason: 'not-allowed',
     })
-    expect(calls).toHaveLength(4)
+    expect(calls).toHaveLength(5)
     if (!result.ok) {
       expect(failureText(result.step, result.reason)).toBe(
         'No se pudo eliminar tu cuenta de acceso. Todavía no se puede eliminar la cuenta desde orqui.app. Tus fotos, tus plantas y tu perfil ya se borraron; solo queda tu cuenta de acceso, vacía. Para eliminarla, escribe al contacto de la página de privacidad.',
@@ -175,11 +177,14 @@ describe('deleteAccountAndData', () => {
 
 describe('failureText', () => {
   it('dice qué falló, por qué, qué quedó y qué hacer', () => {
+    expect(failureText('publication', 'offline')).toBe(
+      'No se pudo retirar tu colección pública. No hay conexión. No se borró nada: tus fotos, tus plantas, tu perfil y tu cuenta siguen igual. Vuelve a intentarlo: se continuará donde se quedó.',
+    )
     expect(failureText('photos', 'offline')).toBe(
-      'No se pudieron borrar tus fotos. No hay conexión. No se borró nada: tus fotos, tus plantas, tu perfil y tu cuenta siguen igual. Vuelve a intentarlo: se continuará donde se quedó.',
+      'No se pudieron borrar tus fotos. No hay conexión. Nada de tu colección se ve ya en público. Tus fotos, tus plantas, tu perfil y tu cuenta siguen. Vuelve a intentarlo: se continuará donde se quedó.',
     )
     expect(failureText('plants', 'failed')).toContain(
-      'Tus fotos ya se borraron; tus plantas, tu perfil y tu cuenta siguen.',
+      'Nada de tu colección se ve ya en público y tus fotos ya se borraron; tus plantas, tu perfil y tu cuenta siguen.',
     )
     expect(failureText('account', 'reverification-cancelled')).toContain(
       'confirmar que eres tú',

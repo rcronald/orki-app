@@ -53,7 +53,18 @@ const APPROVED_TEXT = [
   'Sentry recibe los informes de errores de la app.',
   'Vercel aloja la app y la entrega a tu navegador.',
   'El catálogo de especies que usa el buscador es común para todos y no contiene datos de quienes usan orqui.app. Las fotos de referencia de las especies muestran el nombre de su autor, como exige su licencia.',
-  'Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú. La base de datos solo entrega a cada cuenta sus propias plantas.',
+  // Colecciones públicas (#372): privada salvo que la hagas pública.
+  'Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú, salvo que hagas pública tu colección. La base de datos solo entrega a cada cuenta sus propias plantas.',
+  'Si haces pública tu colección, el perfil guarda también el nombre público y la dirección que elijas y desde cuándo es pública.',
+  'Las fotos están en un almacenamiento privado: no tienen una dirección pública. Solo las puedes ver tú, salvo que hagas pública tu colección: entonces cualquiera puede verlas desde ella, mientras siga siendo pública.',
+  'Desde Tu cuenta puedes hacer pública tu colección, con un nombre público y una dirección que eliges (como orqui.app/coleccionistas/tu-nombre). Hasta que lo hagas, nadie más la ve. Mientras sea pública, cualquiera, sin cuenta, puede ver en esa dirección y en el listado de coleccionistas:',
+  'Tu nombre público, tu dirección y cuántas plantas tienes.',
+  'De cada planta activa, todo lo que registraste: el identificador, el nombre, la especie, el género, el tipo, el color de la flor, el apodo, la fecha de adquisición, el origen, la ubicación y las notas.',
+  'Todas sus fotos, con su fecha, su nota y si la planta estaba en floración.',
+  'Su bitácora: todos sus registros, con sus fotos.',
+  'No se muestran tu correo, el nombre y la foto de tu cuenta de acceso ni las plantas perdidas o regaladas. Nadie puede cambiar nada desde ahí, tampoco tú: se edita desde Mi colección.',
+  'La dirección interna de cada foto incluye tu identificador de usuario: un código que no contiene tu nombre ni tu correo y que no da acceso a tu cuenta.',
+  'Puedes dejar de mostrarla cuando quieras, desde Tu cuenta: vuelve a ser privada, las direcciones de tu colección y de sus plantas dejan de funcionar y sus fotos ya no se pueden ver. Se guardan tu nombre público y tu dirección para cuando quieras volver a mostrarla. Lo que alguien ya vio o guardó mientras era pública (por ejemplo, una captura de pantalla) no se puede retirar.',
   'Las personas que administran el catálogo de especies tienen dos excepciones:',
   'Pueden ver cuántas plantas de todos los usuarios están enlazadas a cada especie: solo el número, sin saber de quién son.',
   'Ven las plantas cuyo nombre está «por validar», para confirmar a qué especie corresponden. Las ven agrupadas con las de otros usuarios que escribieron el mismo nombre con el mismo género. De cada grupo ven el nombre tal como lo escribió la mayoría, el género, el tipo más frecuente, cuántas plantas hay y hasta seis fotos. Pueden abrir todas las fotos de esas plantas mientras el nombre está «por validar», no las de las demás. No reciben el origen, la ubicación, el apodo, las fechas, las notas de la planta ni las de las fotos, y la pantalla no les muestra de quién son. Tampoco ven la bitácora de esas plantas, ni sus registros ni sus fotos.',
@@ -68,7 +79,7 @@ const APPROVED_TEXT = [
   'La bitácora no se guarda en tu dispositivo: para verla, añadir o eliminar registros hace falta conexión. Mientras la ves, sus fotos solo están en la memoria de la pestaña abierta.',
   'Los archivos de la propia app, para que abra sin conexión, y lo que el servicio de acceso necesita para mantener tu sesión.',
   'Cerrar sesión borra la copia, las miniaturas, los eventos pendientes y tu identificador, también sin conexión. Mientras no la cierres, quien tenga tu dispositivo desbloqueado puede ver la copia de tu inventario.',
-  'Desde la app, con la sesión iniciada: Tu cuenta, Eliminar mi cuenta. Necesitas conexión. Se borran tus plantas con sus notas y su bitácora, sus fotos (también las de la bitácora), tu perfil, tus eventos de uso y tu cuenta de acceso. También lo que orqui.app guarda en ese dispositivo: la copia de tu inventario, las miniaturas, los eventos pendientes de enviar, tu identificador, los borradores y tus preferencias. No se puede deshacer.',
+  'Desde la app, con la sesión iniciada: Tu cuenta, Eliminar mi cuenta. Necesitas conexión. Lo primero que se hace es retirar tu colección pública, si la tienes, para que nada quede a la vista aunque la eliminación se quede a medias. Se borran tus plantas con sus notas y su bitácora, sus fotos (también las de la bitácora), tu perfil, tus eventos de uso y tu cuenta de acceso. También lo que orqui.app guarda en ese dispositivo: la copia de tu inventario, las miniaturas, los eventos pendientes de enviar, tu identificador, los borradores y tus preferencias. No se puede deshacer.',
   'No se borran los informes de errores que ya se enviaron a Sentry (llevan tu identificador, no tu correo). Tampoco el registro de cambios del catálogo: si ya se resolvió un nombre que escribiste, ese nombre sigue ahí, sin decir de quién era.',
   'Puedes eliminar un registro de la bitácora desde la ficha de su planta: se borra con su foto. Al eliminar una planta se borran también sus notas, toda su bitácora y todas sus fotos. Las dos cosas necesitan conexión y no se pueden deshacer.',
   'Antes, o cuando quieras, puedes descargar tu inventario en un archivo CSV con «Exportar a CSV», al final de Mi colección. Incluye todas tus plantas, también las perdidas y regaladas, con todos sus datos, sus notas y la fecha en que las registraste. No incluye las fotos ni la bitácora.',
@@ -125,9 +136,9 @@ describe('PrivacyPage', () => {
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual(['En esta página', ...TOC.map(([title]) => title), 'Contacto'])
-    expect(screen.getByText('24 de noviembre de 2026')).toHaveAttribute(
+    expect(screen.getByText('3 de diciembre de 2026')).toHaveAttribute(
       'datetime',
-      '2026-11-24',
+      '2026-12-03',
     )
     const toc = screen.getByRole('navigation', { name: 'En esta página' })
     expect(
@@ -172,11 +183,21 @@ describe('PrivacyPage', () => {
     const access = section('Quién puede verlos')
     const paragraphs = access.querySelectorAll('p')
     expect(normalized(paragraphs[0]?.textContent)).toBe(
-      'Tu colección es privada. Si el nombre de una planta queda por validar, el equipo del catálogo puede revisar el nombre y las fotos asociadas.',
+      'Tu colección es privada salvo que la hagas pública. Si el nombre de una planta queda por validar, el equipo del catálogo puede revisar el nombre y las fotos asociadas.',
     )
     expect(normalized(paragraphs[1]?.textContent)).toMatch(
-      /^Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú\./,
+      /^Tus plantas, sus notas, su bitácora y sus fotos solo las ves tú, salvo que hagas pública tu colección\./,
     )
+    // Colecciones públicas (#372): qué se muestra, qué no y cómo se retira.
+    expect(
+      within(access)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Si haces pública tu colección'])
+    expect(
+      within(access).getByRole('link', { name: 'Tu cuenta' }),
+    ).toHaveAttribute('href', '/cuenta')
+    expect(access).not.toHaveTextContent('Tu colección es privada.')
 
     expect(section('Qué se guarda en tu dispositivo')).toHaveTextContent(
       'Una copia de tu inventario',

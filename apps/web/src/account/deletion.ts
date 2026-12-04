@@ -4,7 +4,13 @@
 // los efectos (borrar fotos, plantas, perfil y cuenta) y los ejecuta en orden.
 // Así cada fallo se prueba con dobles (deletion.test.ts).
 //
-// Orden (#26): 1) fotos del bucket; 2) plantas; 3) perfil; 4) cuenta de Clerk.
+// Orden (#26): 1) retirar la colección pública; 2) fotos del bucket;
+// 3) plantas; 4) perfil; 5) cuenta de Clerk.
+// - La colección pública (#372) se retira antes que nada: así, si la
+//   eliminación se queda a medias, nada queda a la vista de cualquiera (ni las
+//   plantas que aún no se borraron ni las fotos, que dejan de poder leerse en
+//   cuanto la colección es privada). Es un update de public_since en el
+//   perfil; sin colección pública (o sin perfil) no cambia nada.
 // - Los datos van antes que la cuenta: una vez borrada la cuenta de Clerk, su
 //   token deja de servir y la app ya no puede borrar nada en Supabase (no hay
 //   clave de servicio ni backend). Al revés quedarían datos sin dueño.
@@ -26,6 +32,7 @@
 // falló o desde el principio.
 
 export const DELETION_STEPS = [
+  'publication',
   'photos',
   'plants',
   'profile',
@@ -64,6 +71,8 @@ export class AccountDeletionError extends Error {
 
 /** Lo que hace cada paso. Todos deben ser idempotentes. */
 export interface AccountDeletionEffects {
+  /** Deja la colección pública como privada (#372). */
+  unpublishCollection(userId: string): Promise<void>
   /** Borra todos los archivos de la carpeta del usuario en el bucket. */
   deletePhotos(userId: string): Promise<void>
   /** Borra todas las plantas del usuario. */
@@ -112,7 +121,7 @@ export async function deleteAccountAndData({
   userId,
   effects,
   canDeleteAccount,
-  from = 'photos',
+  from = DELETION_STEPS[0],
   onStepStart,
   onStepDone,
 }: DeleteAccountOptions): Promise<DeletionResult> {
@@ -125,6 +134,7 @@ export async function deleteAccountAndData({
     }
   }
   const run: Record<DeletionStep, () => Promise<void>> = {
+    publication: () => effects.unpublishCollection(userId),
     photos: () => effects.deletePhotos(userId),
     plants: () => effects.deletePlants(userId),
     profile: () => effects.deleteProfile(userId),

@@ -19,7 +19,11 @@ interface LogEntryItemProps {
   canDelete: boolean
   /** id del texto que explica por qué no se puede. */
   reasonId?: string
-  onDelete: (entry: LogEntry, trigger: HTMLButtonElement) => void
+  /**
+   * «Eliminar». Sin él (colecciones públicas, #373), el registro es solo
+   * para leer: no hay botón.
+   */
+  onDelete?: (entry: LogEntry, trigger: HTMLButtonElement) => void
 }
 
 /** La foto completa en el visor; mientras llega (o si falla), la miniatura. */
@@ -143,18 +147,20 @@ export function LogEntryItem({
             {formatLogDateTime(entry.createdAt)}
           </time>
         </p>
-        <button
-          type="button"
-          className="-my-[8px] -mr-[8px] flex size-[44px] cursor-pointer items-center justify-center rounded-md text-neutral-700 [grid-column:4] [grid-row:1] hover:bg-neutral-50 hover:text-danger aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-neutral-700 publico-estrecho:[grid-column:3] [&_svg]:size-[20px]"
-          aria-label={LOG_TEXT.delete(entry.title)}
-          aria-disabled={!canDelete || undefined}
-          aria-describedby={canDelete ? undefined : reasonId}
-          onClick={(event) => {
-            if (canDelete) onDelete(entry, event.currentTarget)
-          }}
-        >
-          <Icon name="trash-2" />
-        </button>
+        {onDelete && (
+          <button
+            type="button"
+            className="-my-[8px] -mr-[8px] flex size-[44px] cursor-pointer items-center justify-center rounded-md text-neutral-700 [grid-column:4] [grid-row:1] hover:bg-neutral-50 hover:text-danger aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-neutral-700 publico-estrecho:[grid-column:3] [&_svg]:size-[20px]"
+            aria-label={LOG_TEXT.delete(entry.title)}
+            aria-disabled={!canDelete || undefined}
+            aria-describedby={canDelete ? undefined : reasonId}
+            onClick={(event) => {
+              if (canDelete) onDelete(entry, event.currentTarget)
+            }}
+          >
+            <Icon name="trash-2" />
+          </button>
+        )}
       </article>
     </li>
   )

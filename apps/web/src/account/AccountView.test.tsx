@@ -53,6 +53,7 @@ function controlledEffects({ auto = false } = {}) {
     })
   }
   const effects: AccountDeletionEffects = {
+    unpublishCollection: step('publication'),
     deletePhotos: step('photos'),
     deletePlants: step('plants'),
     deleteProfile: step('profile'),
@@ -256,7 +257,9 @@ describe('AccountView', () => {
     const status = within(dialog).getByRole('status')
     expect(isAccountDeletionPending(USER)).toBe(true)
 
-    expect(status).toHaveTextContent('Paso 1 de 4: borrando tus fotos…')
+    expect(status).toHaveTextContent(
+      'Paso 1 de 5: retirando tu colección pública…',
+    )
     // Sin doble envío: el botón queda deshabilitado y no hay Cancelar.
     expect(
       within(dialog).getByRole('button', {
@@ -271,14 +274,16 @@ describe('AccountView', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     await control.next()
-    expect(status).toHaveTextContent('Paso 2 de 4: borrando tus plantas…')
+    expect(status).toHaveTextContent('Paso 2 de 5: borrando tus fotos…')
     await control.next()
-    expect(status).toHaveTextContent('Paso 3 de 4: borrando tu perfil…')
+    expect(status).toHaveTextContent('Paso 3 de 5: borrando tus plantas…')
     await control.next()
-    // Tras el perfil se limpia el dispositivo (asíncrono) antes del paso 4.
+    expect(status).toHaveTextContent('Paso 4 de 5: borrando tu perfil…')
+    await control.next()
+    // Tras el perfil se limpia el dispositivo (asíncrono) antes del paso 5.
     await vi.waitFor(() =>
       expect(status).toHaveTextContent(
-        'Paso 4 de 4: eliminando tu cuenta de acceso…',
+        'Paso 5 de 5: eliminando tu cuenta de acceso…',
       ),
     )
     // Con los datos borrados ya se limpió el dispositivo, salvo la marca.
@@ -301,9 +306,9 @@ describe('AccountView', () => {
     eventsLog.length = 0
 
     await confirm(user)
-    await vi.waitFor(() => expect(control.calls).toEqual(['photos']))
+    await vi.waitFor(() => expect(control.calls).toEqual(['publication']))
     // La cola se quedó sin sesión (se borran las colas) y se esperó a que
-    // terminara antes de borrar las fotos.
+    // terminara antes del primer paso.
     expect(eventsLog).toEqual(['eventos:sin-sesion', 'eventos:vaciada'])
   })
 
