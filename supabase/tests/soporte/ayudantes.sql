@@ -311,7 +311,8 @@ $$;
 -- Las de la lista cumplen lo mismo que las del catálogo (sql con cuerpo estándar, no volatile,
 -- search_path vacío) y pueden depender además de profiles, plants, plant_photos y
 -- plant_log_entries (lo que muestra una colección pública), de requesting_user_id() (para
--- reconocer al dueño) y de collection_slug_problem() (la regla de la dirección). Que solo
+-- reconocer al dueño), de collection_slug_problem() (la regla de la dirección) y de
+-- private.has_blocked_word() (la lista de palabras no permitidas, #377). Que solo
 -- devuelvan filas de colecciones públicas y nunca el user_id no se ve en pg_depend: lo
 -- comprueban las pruebas de supabase/tests/colecciones_publicas.sql.
 create function pruebas.funciones_de_colecciones_publicas()
@@ -321,6 +322,7 @@ immutable
 as $$
   select array[
     'check_collection_slug(text)',
+    'check_public_name(text)',
     'get_public_collector(text)',
     'get_public_plant(text,uuid)',
     'is_public_plant_photo(text)',
@@ -355,7 +357,8 @@ as $$
             or (dep.refclassid = 'pg_proc'::regclass
                 and dep.refobjid not in ('public.normalize_search_text(text)'::regprocedure,
                                          'public.requesting_user_id()'::regprocedure,
-                                         'public.collection_slug_problem(text)'::regprocedure))
+                                         'public.collection_slug_problem(text)'::regprocedure,
+                                         'private.has_blocked_word(text)'::regprocedure))
           )
       ) d
     )

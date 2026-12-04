@@ -36,7 +36,8 @@ select pruebas.debe_fallar('anon borra plants', 'delete from public.plants', '42
 
 -- prueba: privilegios de authenticated: sobre profiles y plants todo menos vaciar y escribir las columnas que pone la base
 -- Desde el #371, insert y update de profiles son por columna, como los de plants: id solo al
--- crear, y ni created_at ni updated_at.
+-- crear, y ni created_at ni updated_at. Las columnas de moderación (#377) de profiles y plants
+-- tampoco: solo las escriben las funciones de administrador.
 select pruebas.iguales(
   'privilegios de tabla de authenticated',
   (select string_agg(t.tabla || ':' || p.priv || ':' || has_table_privilege('authenticated', 'public.' || t.tabla, p.priv), ', '
@@ -52,7 +53,9 @@ select pruebas.iguales(
                      || ',' || has_column_privilege('authenticated', 'public.profiles', a.attname, 'update'), ', ' order by a.attname)
      from pg_attribute a
      where a.attrelid = 'public.profiles'::regclass and a.attnum > 0 and not a.attisdropped),
-  'created_at:false,false, id:true,false, preferred_language:true,true, public_name:true,true, '
+  'created_at:false,false, id:true,false, preferred_language:true,true, public_blocked_at:false,false, '
+    || 'public_blocked_reason:false,false, public_name:true,true, public_rename_field:false,false, '
+    || 'public_rename_reason:false,false, public_rename_requested_at:false,false, '
     || 'public_since:true,true, public_slug:true,true, updated_at:false,false'
 );
 select pruebas.iguales(
@@ -62,7 +65,7 @@ select pruebas.iguales(
      where a.attrelid = 'public.plants'::regclass and a.attnum > 0 and not a.attisdropped
        and not (has_column_privilege('authenticated', 'public.plants', a.attname, 'insert')
                 and has_column_privilege('authenticated', 'public.plants', a.attname, 'update'))),
-  'code, code_number, code_prefix, validation'
+  'code, code_number, code_prefix, public_hidden_at, public_hidden_reason, validation'
 );
 select pruebas.iguales(
   'privilegios de anon sobre profiles y plants',

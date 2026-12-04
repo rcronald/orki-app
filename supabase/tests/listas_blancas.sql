@@ -91,15 +91,18 @@ select pruebas.iguales(
 
 -- prueba: lista blanca de las funciones de public que authenticated puede ejecutar
 -- Las security definer siguen además el patrón de seguridad_general.sql (guardián de
--- administrador o lectura pública del catálogo).
+-- administrador o lectura pública del catálogo). Las de moderación (#377) son de administrador,
+-- salvo check_public_name(), del grupo de las colecciones públicas.
 select pruebas.iguales(
   'funciones de public ejecutables por authenticated',
   pruebas.funciones_ejecutables('authenticated'),
-  'add_genus_abbreviation(uuid,text), '
+  'add_blocked_word(text,boolean,text), '
+    || 'add_genus_abbreviation(uuid,text), '
     || 'add_plant_log_entry(uuid,plant_log_entry_type,text,text,text,text,boolean,uuid), '
     || 'add_species_name(uuid,text,species_name_type,text), '
     || 'catalog_summary(), '
     || 'check_collection_slug(text), '
+    || 'check_public_name(text), '
     || 'collection_slug_problem(text), '
     || 'count_proposal_groups(), '
     || 'count_species_plants(uuid), '
@@ -115,12 +118,18 @@ select pruebas.iguales(
     || 'get_public_collector(text), '
     || 'get_public_plant(text,uuid), '
     || 'get_public_species(uuid), '
+    || 'hide_public_plant(uuid,text), '
     || 'is_catalog_admin(), '
+    || 'is_moderated_plant_photo(text), '
     || 'is_pending_plant_photo(text), '
     || 'is_public_plant_photo(text), '
     || 'link_proposal_group(text,uuid,uuid), '
+    || 'list_blocked_words(), '
     || 'list_catalog_genera(text,boolean,integer,integer), '
     || 'list_catalog_species(species_status,uuid,species_type,species_source,integer,uuid,uuid,boolean), '
+    || 'list_moderation_collections(text,text,text,integer,integer), '
+    || 'list_moderation_log(text,integer,bigint), '
+    || 'list_moderation_plants(text,integer,integer), '
     || 'list_plant_log_entries(uuid,plant_log_entry_type,timestamp with time zone,uuid,integer), '
     || 'list_proposal_groups(integer,integer), '
     || 'list_public_collection(text,integer,integer), '
@@ -133,8 +142,13 @@ select pruebas.iguales(
     || 'photo_count(plants), '
     || 'preview_species_merge(uuid,uuid), '
     || 'record_product_events(jsonb), '
+    || 'release_public_collection(text,text), '
+    || 'release_public_plant(uuid,text), '
+    || 'remove_blocked_word(text,text), '
     || 'reorder_plant_photos(uuid,uuid[]), '
     || 'requesting_user_id(), '
+    || 'require_public_rename(text,text,text), '
+    || 'retire_public_collection(text,text), '
     || 'retire_species_photo(uuid,text,text), '
     || 'search_catalog_species(text,species_status,uuid,species_type,species_source,integer,integer), '
     || 'search_genera(text,integer), '
