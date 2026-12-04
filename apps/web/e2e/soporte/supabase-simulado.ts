@@ -921,6 +921,7 @@ export class SupabaseSimulado {
       updated_at: planta.updated_at,
       code: planta.code ?? null,
       notes: planta.notes ?? null,
+      public_hidden_reason: planta.public_hidden_reason ?? null,
       species: especie
         ? {
             id: especie.id,

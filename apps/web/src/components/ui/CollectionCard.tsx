@@ -38,6 +38,11 @@ export type CollectionCardProps = Omit<
   characteristics?: string
   /** Notas del ejemplar: dos líneas, o una si hay características. */
   notes?: string
+  /**
+   * Aviso de la planta, tras las notas y en dos líneas como mucho: que el
+   * equipo la ocultó de lo público y por qué (#379).
+   */
+  notice?: string
   /** Nombre del color principal de la flor; sin él, ni fila ni hueco. */
   flowerColor?: string
   /**
@@ -96,6 +101,7 @@ export function CollectionCard({
   location,
   characteristics,
   notes,
+  notice,
   flowerColor,
   flowerColorSwatch,
   acquisitionDate,
@@ -269,6 +275,9 @@ export function CollectionCard({
           >
             {notes}
           </p>
+        )}
+        {notice && (
+          <p className="orki-card__meta line-clamp-2 font-semibold">{notice}</p>
         )}
         {(flowerColor || acquisitionDate || location != null) && (
           <div className="mt-space-2 flex w-full grow flex-col border-t border-neutral-200 pt-space-2">

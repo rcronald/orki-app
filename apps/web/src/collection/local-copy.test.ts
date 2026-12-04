@@ -367,6 +367,16 @@ describe('formato de la copia', () => {
     })
   })
 
+  it('guarda el motivo de la ocultación de lo público (#379): el aviso se ve sin conexión', async () => {
+    const storage = createIndexedDbCopyStorage(freshDbName())
+    const hidden = plant({ publicHiddenReason: 'La nota tiene un teléfono.' })
+    await storage.write(copyFor('user_a', { plants: [hidden] }))
+    const copy = await storage.read('user_a')
+    expect(copy?.plants[0]?.publicHiddenReason).toBe(
+      'La nota tiene un teléfono.',
+    )
+  })
+
   it('una copia sin extras se guarda con listas vacías', () => {
     const stored = toStoredCopy(copyFor('user_a', { extras: {} }))
     expect(stored.speciesNames).toEqual([])

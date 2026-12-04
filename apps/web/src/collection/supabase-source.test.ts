@@ -142,7 +142,22 @@ describe('lectura de la colección desde Supabase', () => {
         photoCount: 1,
         code: 'PHA-001',
         notes: null,
+        publicHiddenReason: null,
       },
+    ])
+  })
+
+  it('pide el motivo de la ocultación de lo público (#379) y lo pasa al modelo', async () => {
+    expect(COLLECTION_PLANT_SELECT.split(', ')).toContain(
+      'public_hidden_reason',
+    )
+    table = [
+      plantRow({ id: 'p1', public_hidden_reason: 'Datos personales.' }),
+      plantRow({ id: 'p2', public_hidden_reason: undefined }),
+    ]
+    expect((await load()).map((plant) => plant.publicHiddenReason)).toEqual([
+      'Datos personales.',
+      null,
     ])
   })
 

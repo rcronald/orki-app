@@ -187,6 +187,15 @@ export function PlantData({
   ].filter(Boolean)
   return (
     <Panel title={DETAIL_TEXT.dataLabel}>
+      {plant.publicHiddenReason && (
+        <p className="flex items-start gap-space-2 text-sm text-neutral-900 [overflow-wrap:anywhere]">
+          <Icon
+            name="triangle-alert"
+            className="mt-space-1 size-[16px] flex-none"
+          />
+          {DETAIL_TEXT.hiddenFromPublic(plant.publicHiddenReason)}
+        </p>
+      )}
       {plant.validation === 'unidentifiable' && (
         <p className="text-sm text-neutral-700">{DETAIL_TEXT.unidentifiable}</p>
       )}

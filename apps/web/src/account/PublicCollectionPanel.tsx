@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { Link } from 'react-router'
 import { collectorPath } from '../collectors/paths.ts'
 import { useReadOnly } from '../collection/useReadOnly.ts'
@@ -7,10 +14,12 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import { Panel } from '../components/ui/Panel.tsx'
 import { TextField } from '../components/ui/TextField.tsx'
+import { PATHS } from '../routes/paths.ts'
 import {
   appPublicCollectionServices,
   isNameValid,
   isSlugWellFormed,
+  normalizeName,
   normalizeSlug,
   publicCollectionFailureOf,
   suggestSlug,
@@ -37,6 +46,33 @@ type Load =
   | { status: 'ready'; profile: PublicProfile }
 
 type Check = { slug: string; result: SlugAvailability | 'checking' | 'error' }
+
+/** Aviso del equipo de orqui.app (#379): título, motivo y lo demás. */
+function TeamNotice({
+  title,
+  reason,
+  children,
+}: {
+  title: string
+  reason: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-space-1 rounded-md bg-neutral-50 p-space-3">
+      <h3 className="flex items-start gap-space-2 text-md font-semibold">
+        <Icon
+          name="triangle-alert"
+          className="mt-space-1 size-[16px] flex-none"
+        />
+        {title}
+      </h3>
+      <p className="text-md [overflow-wrap:anywhere]">
+        {PUBLIC_TEXT.reason(reason)}
+      </p>
+      {children}
+    </div>
+  )
+}
 
 const SINCE = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -74,6 +110,8 @@ function slugMessage(
       return { error: PUBLIC_TEXT.slugTaken, hint: null }
     case 'reserved':
       return { error: PUBLIC_TEXT.slugReserved, hint: null }
+    case 'not_allowed':
+      return { error: PUBLIC_TEXT.slugNotAllowed, hint: null }
     case 'invalid':
       return { error: PUBLIC_TEXT.slugInvalid, hint: null }
     default:
@@ -88,6 +126,7 @@ function failureMessage(reason: PublicCollectionFailure): string | null {
     case 'offline':
     case 'session-ended':
     case 'failed':
+    case 'retired':
       return PUBLIC_TEXT.failure[reason]
     default:
       return null
@@ -113,6 +152,12 @@ function failureMessage(reason: PublicCollectionFailure): string | null {
  *   (sin conexión, sesión terminada, fallo del servidor).
  * - Sin conexión o con la sesión sin confirmar no se lee ni se cambia nada:
  *   lo dice.
+ * - Moderación (#379): si el equipo retiró la colección, en lugar del
+ *   interruptor, el aviso con el motivo. Si pidió cambiar el nombre o la
+ *   dirección, el aviso con el motivo y el formulario abierto para volver a
+ *   publicarla. Un nombre o una dirección con una palabra de la lista se
+ *   dice en su campo mientras se escribe (check_public_name y
+ *   check_collection_slug) o al guardar, sin perder lo escrito.
  */
 export function PublicCollectionPanel({
   userId,
@@ -135,6 +180,12 @@ export function PublicCollectionPanel({
   const [slug, setSlug] = useState('')
   const [slugTouched, setSlugTouched] = useState(false)
   const [check, setCheck] = useState<Check | null>(null)
+  // Si el nombre tiene una palabra de la lista, según la base.
+  const [nameCheck, setNameCheck] = useState<{
+    name: string
+    notAllowed: boolean
+  } | null>(null)
+  const [openedFor, setOpenedFor] = useState<PublicProfile | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<PublicCollectionFailure | null>(null)
@@ -189,6 +240,30 @@ export function PublicCollectionPanel({
     }
   }, [editing, wellFormed, normalized, online, services, checkDelayMs])
 
+  // Y el nombre, contra la lista de palabras no permitidas.
+  const cleanName = normalizeName(name)
+  const nameValid = isNameValid(name)
+  useEffect(() => {
+    if (!editing || !nameValid || !online) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      services.checkName(cleanName, controller.signal).then(
+        (notAllowed) => {
+          if (!controller.signal.aborted) {
+            setNameCheck({ name: cleanName, notAllowed })
+          }
+        },
+        () => {
+          // No se pudo comprobar: lo dirá la base al guardar.
+        },
+      )
+    }, checkDelayMs)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [editing, nameValid, cleanName, online, services, checkDelayMs])
+
   const profile = load.status === 'ready' ? load.profile : null
   const isPublic = profile?.since != null
 
@@ -201,6 +276,18 @@ export function PublicCollectionPanel({
     setFailure(null)
     setStatus('')
     setEditing(true)
+  }
+
+  // Con un cambio pedido por el equipo, el formulario se abre solo (una vez
+  // por lectura del perfil).
+  if (
+    profile?.renameRequest &&
+    !profile.retiredReason &&
+    !isPublic &&
+    openedFor !== profile
+  ) {
+    setOpenedFor(profile)
+    startEditing(profile)
   }
 
   if (readOnly !== null && load.status !== 'ready') {
@@ -241,19 +328,26 @@ export function PublicCollectionPanel({
   }
 
   // Errores de los campos: los del formato al enviar, y los de la base.
+  const nameNotAllowed =
+    failure === 'name-not-allowed' ||
+    (nameCheck?.name === cleanName && nameCheck.notAllowed)
   const nameError =
-    failure === 'name-invalid' || (submitted && !isNameValid(name))
+    failure === 'name-invalid' || (submitted && !nameValid)
       ? PUBLIC_TEXT.nameInvalid
-      : null
+      : nameNotAllowed
+        ? PUBLIC_TEXT.nameNotAllowed
+        : null
   const fromCheck = slugMessage(slug, check)
   const slugError =
     failure === 'slug-taken'
       ? PUBLIC_TEXT.slugTaken
       : failure === 'slug-reserved'
         ? PUBLIC_TEXT.slugReserved
-        : failure === 'slug-invalid' || (submitted && !wellFormed)
-          ? PUBLIC_TEXT.slugInvalid
-          : fromCheck.error
+        : failure === 'slug-not-allowed'
+          ? PUBLIC_TEXT.slugNotAllowed
+          : failure === 'slug-invalid' || (submitted && !wellFormed)
+            ? PUBLIC_TEXT.slugInvalid
+            : fromCheck.error
   const generalError = failure === null ? null : failureMessage(failure)
   const slugChanged = isPublic && normalized !== (profile.slug ?? '')
 
@@ -262,10 +356,12 @@ export function PublicCollectionPanel({
     if (busy || !online || profile === null) return
     setSubmitted(true)
     setStatus('')
-    if (!isNameValid(name) || !wellFormed) return
+    if (!nameValid || !wellFormed || nameNotAllowed) return
     if (
       check?.slug === normalized &&
-      (check.result === 'taken' || check.result === 'reserved')
+      (check.result === 'taken' ||
+        check.result === 'reserved' ||
+        check.result === 'not_allowed')
     ) {
       return
     }
@@ -282,7 +378,16 @@ export function PublicCollectionPanel({
       setSubmitted(false)
       setStatus(isPublic ? PUBLIC_TEXT.saved : PUBLIC_TEXT.published)
     } catch (error) {
-      setFailure(publicCollectionFailureOf(error))
+      const reason = publicCollectionFailureOf(error)
+      if (reason === 'retired') {
+        // Lo acaban de retirar: se vuelve a leer para mostrar el aviso.
+        setEditing(false)
+        setStatus(PUBLIC_TEXT.failure.retired)
+        setLoad({ status: 'loading' })
+        setAttempt((value) => value + 1)
+      } else {
+        setFailure(reason)
+      }
     } finally {
       setBusy(false)
     }
@@ -341,7 +446,7 @@ export function PublicCollectionPanel({
         onChange={(event) => {
           const value = event.target.value
           setName(value)
-          if (failure === 'name-invalid') setFailure(null)
+          if (failure?.startsWith('name-')) setFailure(null)
           if (!slugTouched) setSlug(suggestSlug(value))
         }}
       />
@@ -393,9 +498,46 @@ export function PublicCollectionPanel({
 
   const slugNow = profile.slug ?? ''
   const link = isPublic ? publicUrl(slugNow) : ''
+  const statusRegion = (
+    // Siempre montada, para que se anuncie el resultado.
+    <p role="status" className="text-sm text-neutral-700">
+      {status}
+    </p>
+  )
+
+  if (profile.retiredReason) {
+    return (
+      <Panel title={PUBLIC_TEXT.heading} headingLevel={headingLevel}>
+        <TeamNotice
+          title={PUBLIC_TEXT.retiredTitle}
+          reason={profile.retiredReason}
+        >
+          <p className="text-md">{PUBLIC_TEXT.retiredText}</p>
+          <p className="text-md">
+            {PUBLIC_TEXT.doubts}{' '}
+            <Link to={PATHS.privacy} className="orki-link">
+              Privacidad
+            </Link>
+            .
+          </p>
+        </TeamNotice>
+        {statusRegion}
+      </Panel>
+    )
+  }
+
+  const rename = isPublic ? null : profile.renameRequest
 
   return (
     <Panel title={PUBLIC_TEXT.heading} headingLevel={headingLevel}>
+      {rename && (
+        <TeamNotice
+          title={PUBLIC_TEXT.renameTitle(PUBLIC_TEXT.renameWhat[rename.field])}
+          reason={rename.reason}
+        >
+          <p className="text-md">{PUBLIC_TEXT.renameText}</p>
+        </TeamNotice>
+      )}
       <label
         htmlFor={switchId}
         className="flex min-h-[44px] cursor-pointer items-center gap-space-2 text-md font-semibold text-neutral-900"
@@ -475,10 +617,7 @@ export function PublicCollectionPanel({
 
       {form}
 
-      {/* Siempre montada, para que se anuncie el resultado. */}
-      <p role="status" className="text-sm text-neutral-700">
-        {status}
-      </p>
+      {statusRegion}
 
       {confirming && (
         <ConfirmDialog

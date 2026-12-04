@@ -460,6 +460,25 @@ describe('PlantDetailPage', () => {
     expect(DETAIL_TEXT.unidentifiable).toContain('sigue en tu colección')
   })
 
+  it('una planta ocultada de lo público por el equipo lo dice con el motivo, sin control para mostrarla (#379)', async () => {
+    const hidden = plant({ publicHiddenReason: 'La nota tiene un teléfono.' })
+    await renderPlantRoutes({
+      entries: [`/coleccion/${hidden.id}`],
+      plants: [hidden],
+    })
+    const data = screen.getByRole('region', { name: DETAIL_TEXT.dataLabel })
+    expect(
+      within(data).getByText(
+        DETAIL_TEXT.hiddenFromPublic('La nota tiene un teléfono.'),
+      ),
+    ).toBeVisible()
+    expect(
+      DETAIL_TEXT.hiddenFromPublic('La nota tiene un teléfono.'),
+    ).toContain('Motivo: La nota tiene un teléfono.')
+    expect(screen.queryByRole('button', { name: /mostrar/i })).toBeNull()
+    await expectNoAxeViolations()
+  })
+
   it('muestra el nombre ingresado si difiere del de la especie', async () => {
     const linked = plant({ enteredName: 'Mariposa blanca' })
     await renderPlantRoutes({

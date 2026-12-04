@@ -20,6 +20,16 @@ import {
 //   profiles_public_name_valid: formato, palabra reservada o nombre.
 // check_collection_slug() dice antes de guardar si una dirección está libre,
 // sin decir de quién es; lo que manda es la restricción al guardar.
+//
+// Moderación (#379, migración 20261204100000_moderacion_de_colecciones_publicas.sql):
+// - el equipo puede retirar la colección (public_blocked_at y su motivo): no
+//   se puede activar (23514 en profiles_public_not_blocked);
+// - o pedir que cambie el nombre, la dirección o los dos (public_rename_*):
+//   la deja privada y borra lo pedido; el aviso se va al volver a activarla;
+// - un nombre o una dirección con una palabra de la lista no se guarda
+//   (23514 en profiles_public_name_allowed o profiles_public_slug_allowed);
+//   check_public_name() y check_collection_slug() lo dicen antes.
+// El dueño lee esas columnas de su fila y no puede escribirlas.
 
 /** Lo que guarda el perfil de la colección pública. */
 export interface PublicProfile {
@@ -27,7 +37,14 @@ export interface PublicProfile {
   slug: string | null
   /** Desde cuándo es pública (ISO 8601); null si es privada. */
   since: string | null
+  /** El motivo si el equipo la retiró (no se puede activar); si no, null. */
+  retiredReason?: string | null
+  /** Lo que el equipo pidió cambiar y por qué; si nada, null. */
+  renameRequest?: { field: RenameField; reason: string } | null
 }
+
+/** Lo que el equipo puede pedir que cambie. */
+export type RenameField = 'name' | 'slug' | 'both'
 
 export const PRIVATE_PROFILE: PublicProfile = {
   name: null,
@@ -37,12 +54,14 @@ export const PRIVATE_PROFILE: PublicProfile = {
 
 /** Respuesta de check_collection_slug(). */
 export type SlugAvailability =
-  'available' | 'own' | 'taken' | 'reserved' | 'invalid'
+  'available' | 'own' | 'taken' | 'reserved' | 'not_allowed' | 'invalid'
 
 /**
  * Por qué no se pudo leer o guardar:
  * - offline y session-ended: sin conexión o sin sesión;
  * - slug-taken, slug-reserved, slug-invalid y name-invalid: lo rechazó la base;
+ * - name-not-allowed y slug-not-allowed: tienen una palabra de la lista;
+ * - retired: el equipo retiró la colección y no se puede activar;
  * - failed: cualquier otro fallo.
  */
 export type PublicCollectionFailure =
@@ -52,6 +71,9 @@ export type PublicCollectionFailure =
   | 'slug-reserved'
   | 'slug-invalid'
   | 'name-invalid'
+  | 'name-not-allowed'
+  | 'slug-not-allowed'
+  | 'retired'
   | 'failed'
 
 export class PublicCollectionError extends Error {
@@ -86,6 +108,8 @@ export interface PublicCollectionServices {
   /** Solo la desactiva: conserva el nombre y la dirección. */
   unpublish(userId: string): Promise<PublicProfile>
   check(slug: string, signal?: AbortSignal): Promise<SlugAvailability>
+  /** Si el nombre tiene una palabra de la lista (check_public_name). */
+  checkName(name: string, signal?: AbortSignal): Promise<boolean>
 }
 
 // Dirección -------------------------------------------------------------------
@@ -153,12 +177,16 @@ export function isNameValid(name: string): boolean {
 
 // Supabase ---------------------------------------------------------------------
 
-const COLUMNS = 'public_name, public_slug, public_since'
+const COLUMNS =
+  'public_name, public_slug, public_since, public_blocked_reason, public_rename_field, public_rename_reason'
 
 interface ProfileRow {
   public_name: string | null
   public_slug: string | null
   public_since: string | null
+  public_blocked_reason?: string | null
+  public_rename_field?: string | null
+  public_rename_reason?: string | null
 }
 
 function toPublicProfile(row: ProfileRow | null): PublicProfile {
@@ -167,6 +195,16 @@ function toPublicProfile(row: ProfileRow | null): PublicProfile {
     name: row.public_name,
     slug: row.public_slug,
     since: row.public_since,
+    retiredReason: row.public_blocked_reason ?? null,
+    renameRequest:
+      row.public_rename_field === 'name' ||
+      row.public_rename_field === 'slug' ||
+      row.public_rename_field === 'both'
+        ? {
+            field: row.public_rename_field,
+            reason: row.public_rename_reason ?? '',
+          }
+        : null,
   }
 }
 
@@ -175,6 +213,9 @@ const CONSTRAINT_REASON: Record<string, PublicCollectionFailure> = {
   profiles_public_slug_format: 'slug-invalid',
   profiles_public_slug_not_reserved: 'slug-reserved',
   profiles_public_name_valid: 'name-invalid',
+  profiles_public_name_allowed: 'name-not-allowed',
+  profiles_public_slug_allowed: 'slug-not-allowed',
+  profiles_public_not_blocked: 'retired',
 }
 
 /** Error de postgrest-js (con el estado HTTP) como PublicCollectionError. */
@@ -282,6 +323,17 @@ export function createSupabasePublicCollectionServices({
       if (error) throw fromPostgrest(error, status)
       return isAvailability(data) ? data : 'invalid'
     },
+
+    async checkName(name, signal) {
+      const request = (await client()).rpc('check_public_name', {
+        candidate: normalizeName(name),
+      })
+      const { data, error, status } = await (signal
+        ? request.abortSignal(signal)
+        : request)
+      if (error) throw fromPostgrest(error, status)
+      return data === 'not_allowed'
+    },
   }
 }
 
@@ -291,6 +343,7 @@ function isAvailability(value: unknown): value is SlugAvailability {
     value === 'own' ||
     value === 'taken' ||
     value === 'reserved' ||
+    value === 'not_allowed' ||
     value === 'invalid'
   )
 }
