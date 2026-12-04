@@ -12,7 +12,7 @@ Los flujos principales de la Fase 1 (#148) se prueban con [Playwright](https://p
 
 `e2e/cuenta.spec.ts` revisa «Tu cuenta» (#214) a 1440 y 360 px con axe: se abre desde el menú, «Editar perfil» abre el editor (el del Clerk simulado) y el nombre nuevo se ve sin recargar, el CSV descargado es idéntico al de «Mi colección», la privacidad ofrece «Volver a Tu cuenta», cancelar la eliminación devuelve el foco al botón, «Volver a Mi colección» y «Cerrar sesión», sin desplazamiento horizontal y con objetivos de 44 px; y una cuenta sin nombre.
 
-`e2e/coleccion-publica-cuenta.spec.ts` y `e2e/coleccionistas.spec.ts` revisan las colecciones públicas (#372, #373): activarla y desactivarla desde la cuenta, y que un visitante sin sesión recorra listado, colección y ficha sin controles de edición (ver [Colecciones públicas](app/colecciones-publicas.md#pruebas)).
+`e2e/coleccion-publica-cuenta.spec.ts` y `e2e/coleccionistas.spec.ts` revisan las colecciones públicas (#372, #373): activarla y desactivarla desde la cuenta, y que un visitante sin sesión recorra listado, colección y ficha sin controles de edición (ver [Colecciones públicas](app/colecciones-publicas.md#pruebas)). `e2e/moderacion.spec.ts` revisa su moderación en el backoffice (#378): buscar, retirar y liberar una colección, ocultar una planta, pedir un cambio de nombre, el historial y la lista de palabras (ver [Moderación de las colecciones públicas](app/backoffice.md#moderación-de-las-colecciones-públicas)).
 
 Corren en cuatro perfiles: Chromium, Firefox y WebKit de escritorio, y `celular`, un iPhone 15 (WebKit, pantalla pequeña y táctil). Las pruebas están en `apps/web/e2e/` y la configuración en `apps/web/playwright.config.ts`.
 

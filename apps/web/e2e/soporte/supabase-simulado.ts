@@ -89,6 +89,21 @@ import {
 // como la política plant_photos_select_public; `publicar()` hace pública la
 // colección de cualquier persona para preparar una prueba.
 //
+// Moderación (#377, #378, #379): `moderacionDe()` da las columnas de bloqueo
+// y de cambio pedido de cada perfil, que el dueño lee y no escribe (42501);
+// con la colección retirada, activarla da 23514 en profiles_public_not_blocked
+// y volver a activarla borra el cambio pedido. Una planta con public_hidden_at
+// no se ve en lo público. `palabras` es la lista de palabras no permitidas
+// (sin mayúsculas, tildes ni separadores; con whole_word, solo una palabra
+// entera): un nombre o una dirección con una de ellas da 23514 en
+// profiles_public_name_allowed o profiles_public_slug_allowed, y
+// check_collection_slug y check_public_name dicen not_allowed. Las funciones
+// de administrador (listar, retirar, liberar, pedir un cambio, ocultar y
+// volver a mostrar una planta, el historial y la lista) devuelven el id del
+// registro o null si ya estaba así, con los errores de la base, y dejan cada
+// acción en `registroDeModeracion`. `retirar()` y `ocultar()` preparan una
+// prueba como si lo hubiera hecho un administrador.
+//
 // Cualquier petición que no sepa responder queda en `sinSimular` y recibe un
 // 501: la prueba falla al terminar (fixtures.ts), así un cambio de la app que
 // pida algo nuevo no pasa desapercibido.
@@ -194,6 +209,71 @@ const PERFIL_PRIVADO: PerfilPublico = {
   public_slug: null,
   public_since: null,
 }
+
+/** Columnas de moderación de un perfil (#377): solo las escribe el administrador. */
+export interface ModeracionDePerfil {
+  public_blocked_at: string | null
+  public_blocked_reason: string | null
+  public_rename_field: 'name' | 'slug' | 'both' | null
+  public_rename_reason: string | null
+  public_rename_requested_at: string | null
+}
+
+const SIN_MODERACION: ModeracionDePerfil = {
+  public_blocked_at: null,
+  public_blocked_reason: null,
+  public_rename_field: null,
+  public_rename_reason: null,
+  public_rename_requested_at: null,
+}
+
+/** Una palabra de blocked_words (#377). */
+export interface PalabraNoPermitida {
+  word: string
+  whole_word: boolean
+  created_at: string
+  created_by: string | null
+}
+
+/** Una fila de collection_moderation_log (#377). */
+export interface RegistroDeModeracion {
+  entry_id: number
+  created_at: string
+  actor: string
+  action: string
+  user_id: string | null
+  collection_name: string | null
+  collection_slug: string | null
+  plant_id: string | null
+  plant_code: string | null
+  word: string | null
+  reason: string
+  details: Record<string, unknown>
+}
+
+/** Una palabra como la guarda la lista: sin tildes, en minúsculas, solo letras. */
+function palabraNormalizada(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-zñ]/g, '')
+}
+
+/** Funciones de moderación de las colecciones públicas (#377): solo administradores. */
+const MODERACION = new Set([
+  'list_moderation_collections',
+  'list_moderation_plants',
+  'list_moderation_log',
+  'list_blocked_words',
+  'retire_public_collection',
+  'release_public_collection',
+  'require_public_rename',
+  'hide_public_plant',
+  'release_public_plant',
+  'add_blocked_word',
+  'remove_blocked_word',
+])
 
 /** Columnas de profiles que authenticated puede cambiar (#371). */
 const COLUMNAS_EDITABLES_DE_PERFIL = new Set([
@@ -563,6 +643,25 @@ export class SupabaseSimulado {
   readonly perfiles = new Set<string>()
   /** Las columnas públicas de cada perfil (#371); sin entrada, privada. */
   readonly perfilesPublicos = new Map<string, PerfilPublico>()
+  /** Las columnas de moderación de cada perfil (#377); sin entrada, ninguna. */
+  readonly moderacionDePerfiles = new Map<string, ModeracionDePerfil>()
+  /** La lista de palabras no permitidas (#377). */
+  palabras: PalabraNoPermitida[] = [
+    {
+      word: 'idiota',
+      whole_word: true,
+      created_at: '2026-12-04T10:00:00.000Z',
+      created_by: null,
+    },
+    {
+      word: 'estupido',
+      whole_word: false,
+      created_at: '2026-12-04T10:00:00.000Z',
+      created_by: null,
+    },
+  ]
+  /** El registro de moderación (#377), en el orden en que se escribió. */
+  readonly registroDeModeracion: RegistroDeModeracion[] = []
   readonly eventos: EventoDeProducto[] = []
   /** Filas de plant_photos. */
   fotos: FotoDePlanta[] = []
@@ -612,6 +711,66 @@ export class SupabaseSimulado {
   /** Las columnas públicas del perfil de `usuario`. */
   perfilPublicoDe(usuario: string): PerfilPublico {
     return this.perfilesPublicos.get(usuario) ?? PERFIL_PRIVADO
+  }
+
+  /** Las columnas de moderación del perfil de `usuario` (#377). */
+  moderacionDe(usuario: string): ModeracionDePerfil {
+    return this.moderacionDePerfiles.get(usuario) ?? SIN_MODERACION
+  }
+
+  /** Retira la colección de `usuario` como lo haría un administrador. */
+  retirar(usuario: string, motivo: string): void {
+    this.perfiles.add(usuario)
+    this.perfilesPublicos.set(usuario, {
+      ...this.perfilPublicoDe(usuario),
+      public_since: null,
+    })
+    this.moderacionDePerfiles.set(usuario, {
+      ...this.moderacionDe(usuario),
+      public_blocked_at: '2026-12-04T12:00:00.000Z',
+      public_blocked_reason: motivo,
+    })
+  }
+
+  /** Pide a `usuario` que cambie su nombre o su dirección (los borra). */
+  pedirCambio(
+    usuario: string,
+    campo: 'name' | 'slug' | 'both',
+    motivo: string,
+  ): void {
+    const perfil = this.perfilPublicoDe(usuario)
+    this.perfiles.add(usuario)
+    this.perfilesPublicos.set(usuario, {
+      public_name: campo === 'slug' ? perfil.public_name : null,
+      public_slug: campo === 'name' ? perfil.public_slug : null,
+      public_since: null,
+    })
+    this.moderacionDePerfiles.set(usuario, {
+      ...this.moderacionDe(usuario),
+      public_rename_field: campo,
+      public_rename_reason: motivo,
+      public_rename_requested_at: '2026-12-04T12:00:00.000Z',
+    })
+  }
+
+  /** Oculta una planta de lo público como lo haría un administrador. */
+  ocultar(plantaId: string, motivo: string): void {
+    const planta = this.datos.plantas.find((p) => p.id === plantaId)
+    if (!planta) throw new Error(`No existe la planta ${plantaId}`)
+    planta.public_hidden_at = '2026-12-04T12:00:00.000Z'
+    planta.public_hidden_reason = motivo
+  }
+
+  /** Si un texto tiene una palabra de la lista (private.has_blocked_word). */
+  tienePalabraNoPermitida(texto: string | null): boolean {
+    if (texto === null) return false
+    const partes = texto.split(/[^\p{L}\p{N}]+/u).map(palabraNormalizada)
+    const entero = palabraNormalizada(texto)
+    return this.palabras.some((palabra) =>
+      palabra.whole_word
+        ? partes.includes(palabra.word) || entero === palabra.word
+        : entero.includes(palabra.word),
+    )
   }
 
   /** Plantas de una persona, para comprobar lo que guardó la app. */
@@ -984,6 +1143,7 @@ export class SupabaseSimulado {
     const fila = () => ({
       id: usuario,
       ...this.perfilPublicoDe(usuario),
+      ...this.moderacionDe(usuario),
     })
     const mio = this.perfiles.has(usuario) && coincide(fila())
     const select = parametros.get('select')
@@ -1053,6 +1213,32 @@ export class SupabaseSimulado {
     }
     if (desde !== null && (nombre === null || direccion === null)) {
       return rechazo(400, '23514', 'profiles_public_requires_name_and_slug')
+    }
+    const moderacion = this.moderacionDe(usuario)
+    if (desde !== null && moderacion.public_blocked_at !== null) {
+      return rechazo(400, '23514', 'profiles_public_not_blocked')
+    }
+    // moderate_public_profile (#377): al cambiarlos o al activar la colección.
+    const activa = desde !== null && antes.public_since === null
+    if (
+      (nombre !== antes.public_name || activa) &&
+      this.tienePalabraNoPermitida(nombre)
+    ) {
+      return rechazo(400, '23514', 'profiles_public_name_allowed')
+    }
+    if (
+      (direccion !== antes.public_slug || activa) &&
+      this.tienePalabraNoPermitida(direccion)
+    ) {
+      return rechazo(400, '23514', 'profiles_public_slug_allowed')
+    }
+    if (activa && moderacion.public_rename_field !== null) {
+      this.moderacionDePerfiles.set(usuario, {
+        ...moderacion,
+        public_rename_field: null,
+        public_rename_reason: null,
+        public_rename_requested_at: null,
+      })
     }
     this.perfilesPublicos.set(usuario, {
       public_name: nombre,
@@ -1839,7 +2025,10 @@ export class SupabaseSimulado {
   /** Plantas activas de una persona, de la más reciente a la más antigua. */
   private activasDe(usuario: string): Planta[] {
     return this.datos.plantas
-      .filter((p) => p.user_id === usuario && p.status === 'active')
+      .filter(
+        (p) =>
+          p.user_id === usuario && p.status === 'active' && !p.public_hidden_at,
+      )
       .sort(
         (a, b) =>
           b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
@@ -1863,7 +2052,10 @@ export class SupabaseSimulado {
     if (this.perfilPublicoDe(usuario).public_since === null) return false
     const planta = this.datos.plantas.find(
       (p) =>
-        p.id === plantaId && p.user_id === usuario && p.status === 'active',
+        p.id === plantaId &&
+        p.user_id === usuario &&
+        p.status === 'active' &&
+        !p.public_hidden_at,
     )
     if (!planta) return false
     return (
@@ -2082,6 +2274,7 @@ export class SupabaseSimulado {
         const problema =
           direccion === null ? 'invalid' : problemaDeDireccion(direccion)
         if (problema !== null) return json(problema)
+        if (this.tienePalabraNoPermitida(direccion)) return json('not_allowed')
         const duena = [...this.perfilesPublicos].find(
           ([, perfil]) => perfil.public_slug === direccion,
         )?.[0]
@@ -2157,12 +2350,23 @@ export class SupabaseSimulado {
         return this.anadirRegistro(argumentos, yo)
       case 'list_plant_log_entries':
         return this.listarRegistros(argumentos, yo)
+      case 'check_public_name': {
+        if (yo.usuario === null) return sinPermiso()
+        const candidato =
+          typeof argumentos.candidate === 'string' ? argumentos.candidate : null
+        return json(
+          this.tienePalabraNoPermitida(candidato) ? 'not_allowed' : 'allowed',
+        )
+      }
       default:
         break
     }
 
     // Backoffice: solo administradores del catálogo (como las políticas).
     if (!esAdmin) return sinPermiso()
+    if (MODERACION.has(nombre)) {
+      return this.moderar(nombre, argumentos, yo.usuario ?? '')
+    }
     switch (nombre) {
       case 'catalog_summary': {
         const especies = this.datos.especies
@@ -2396,6 +2600,312 @@ export class SupabaseSimulado {
       }
       default:
         throw new Error('función sin simular')
+    }
+  }
+
+  /**
+   * Funciones de moderación (#377), con las reglas de la migración
+   * 20261204100000 que importan a la app: motivo obligatorio y con tope, el
+   * registro antes de escribir y null si ya estaba así.
+   */
+  private moderar(
+    nombre: string,
+    argumentos: Record<string, unknown>,
+    actor: string,
+  ): Respuesta {
+    const texto = (valor: unknown) => (typeof valor === 'string' ? valor : '')
+    const error = (codigo: string, motivo: string, datos = {}) =>
+      json(
+        {
+          code: codigo,
+          message: `${motivo} (simulado)`,
+          details: JSON.stringify({ reason: motivo, ...datos }),
+          hint: null,
+        },
+        codigo === 'P0002' ? 404 : codigo === '23505' ? 409 : 400,
+      )
+    const motivo =
+      typeof argumentos.reason === 'string'
+        ? argumentos.reason.trim().replace(/\s+/g, ' ')
+        : ''
+    const usuario = texto(argumentos.target_user_id)
+    const plantas = (u: string) =>
+      this.datos.plantas.filter((p) => p.user_id === u)
+    const estado = (u: string) => {
+      const m = this.moderacionDe(u)
+      return m.public_blocked_at !== null
+        ? 'retired'
+        : m.public_rename_field !== null
+          ? 'rename_required'
+          : this.perfilPublicoDe(u).public_since !== null
+            ? 'public'
+            : 'private'
+    }
+    const registrar = (
+      accion: string,
+      extra: Partial<RegistroDeModeracion>,
+    ) => {
+      const duena = extra.user_id ?? null
+      const entrada: RegistroDeModeracion = {
+        entry_id: this.registroDeModeracion.length + 1,
+        created_at: this.ahora(),
+        actor,
+        action: accion,
+        user_id: duena,
+        collection_name:
+          duena === null ? null : this.perfilPublicoDe(duena).public_name,
+        collection_slug:
+          duena === null ? null : this.perfilPublicoDe(duena).public_slug,
+        plant_id: null,
+        plant_code: null,
+        word: null,
+        reason: motivo,
+        details: {},
+        ...extra,
+      }
+      this.registroDeModeracion.push(entrada)
+      return json(entrada.entry_id)
+    }
+    const fila = (u: string, total: number, actual: number) => {
+      const p = this.perfilPublicoDe(u)
+      const m = this.moderacionDe(u)
+      return {
+        user_id: u,
+        public_name: p.public_name,
+        public_slug: p.public_slug,
+        public_since: p.public_since,
+        status: estado(u),
+        active_plant_count: plantas(u).filter(
+          (x) => x.status === 'active' && !x.public_hidden_at,
+        ).length,
+        hidden_plant_count: plantas(u).filter((x) => x.public_hidden_at).length,
+        blocked_at: m.public_blocked_at,
+        blocked_reason: m.public_blocked_reason,
+        rename_field: m.public_rename_field,
+        rename_reason: m.public_rename_reason,
+        rename_requested_at: m.public_rename_requested_at,
+        name_not_allowed: this.tienePalabraNoPermitida(p.public_name),
+        slug_not_allowed: this.tienePalabraNoPermitida(p.public_slug),
+        total_count: total,
+        current_page: actual,
+      }
+    }
+
+    if (!nombre.startsWith('list_')) {
+      if (motivo === '') return error('22023', 'reason_required')
+      if ([...motivo].length > 500) {
+        return error('22023', 'reason_too_long', {
+          max: 500,
+          length: [...motivo].length,
+        })
+      }
+    }
+    if (
+      [
+        'retire_public_collection',
+        'release_public_collection',
+        'require_public_rename',
+      ].includes(nombre) &&
+      !this.perfiles.has(usuario)
+    ) {
+      return error('P0002', 'collection_not_found')
+    }
+    const planta = this.datos.plantas.find(
+      (p) => p.id === argumentos.target_plant_id,
+    )
+
+    switch (nombre) {
+      case 'list_moderation_collections': {
+        if (typeof argumentos.target_user_id === 'string') {
+          return json(this.perfiles.has(usuario) ? [fila(usuario, 1, 1)] : [])
+        }
+        const pedido = texto(argumentos.search_text)
+        const buscado = normalizar(pedido)
+        const lista = [...this.perfiles]
+          .filter(
+            (u) =>
+              estado(u) !== 'private' ||
+              plantas(u).some((x) => x.public_hidden_at),
+          )
+          .filter(
+            (u) =>
+              argumentos.status_filter === undefined ||
+              estado(u) === argumentos.status_filter,
+          )
+          .filter((u) => {
+            if (buscado === '') return true
+            const p = this.perfilPublicoDe(u)
+            return (
+              normalizar(p.public_name ?? '').includes(buscado) ||
+              (p.public_slug ?? '').includes(buscado) ||
+              u === pedido
+            )
+          })
+          .sort((a, b) =>
+            normalizar(
+              this.perfilPublicoDe(a).public_name ?? '~',
+            ).localeCompare(
+              normalizar(this.perfilPublicoDe(b).public_name ?? '~'),
+            ),
+          )
+        const tamano = Number(argumentos.page_size ?? 20)
+        const paginas = Math.max(1, Math.ceil(lista.length / tamano))
+        const actual = Math.min(Number(argumentos.page_number ?? 1), paginas)
+        return json(
+          lista
+            .slice((actual - 1) * tamano, actual * tamano)
+            .map((u) => fila(u, lista.length, actual)),
+        )
+      }
+      case 'list_moderation_plants': {
+        const lista = plantas(usuario)
+          .filter((p) => p.status === 'active' || p.public_hidden_at)
+          .sort(
+            (a, b) =>
+              b.created_at.localeCompare(a.created_at) ||
+              b.id.localeCompare(a.id),
+          )
+        return json(
+          lista.map((p) => {
+            const fotos = this.fotosOrdenadas(p.id)
+            return {
+              id: p.id,
+              code: p.code ?? null,
+              display_name:
+                this.datos.especies.find((e) => e.id === p.species_id)
+                  ?.scientific_name ?? p.entered_name,
+              entered_name: p.entered_name,
+              genus_name:
+                this.datos.generos.find((g) => g.id === p.genus_id)?.name ??
+                null,
+              status: p.status,
+              nickname: p.nickname,
+              notes: p.notes ?? null,
+              location: p.location,
+              origin: p.origin,
+              photo_path: fotos[0]?.photo_path ?? null,
+              thumbnail_path: fotos[0]?.thumbnail_path ?? null,
+              photo_count: fotos.length,
+              log_entry_count: this.registrosDe(p.id).length,
+              hidden_at: p.public_hidden_at ?? null,
+              hidden_reason: p.public_hidden_reason ?? null,
+              created_at: p.created_at,
+              total_count: lista.length,
+              current_page: 1,
+            }
+          }),
+        )
+      }
+      case 'list_moderation_log': {
+        const antes = argumentos.before_entry_id
+        const tamano = Number(argumentos.page_size ?? 50)
+        const lista = [...this.registroDeModeracion]
+          .reverse()
+          .filter(
+            (r) =>
+              (typeof argumentos.target_user_id !== 'string' ||
+                r.user_id === argumentos.target_user_id) &&
+              (typeof antes !== 'number' || r.entry_id < antes),
+          )
+        return json(
+          lista
+            .slice(0, tamano)
+            .map((r) => ({ ...r, has_more: lista.length > tamano })),
+        )
+      }
+      case 'list_blocked_words':
+        return json(
+          [...this.palabras].sort((a, b) => a.word.localeCompare(b.word)),
+        )
+      case 'retire_public_collection': {
+        if (this.moderacionDe(usuario).public_blocked_at !== null) {
+          return json(null)
+        }
+        const respuesta = registrar('retire_collection', { user_id: usuario })
+        this.perfilesPublicos.set(usuario, {
+          ...this.perfilPublicoDe(usuario),
+          public_since: null,
+        })
+        this.moderacionDePerfiles.set(usuario, {
+          ...this.moderacionDe(usuario),
+          public_blocked_at: this.ahora(),
+          public_blocked_reason: motivo,
+        })
+        return respuesta
+      }
+      case 'release_public_collection': {
+        if (this.moderacionDe(usuario).public_blocked_at === null) {
+          return json(null)
+        }
+        const respuesta = registrar('release_collection', { user_id: usuario })
+        this.moderacionDePerfiles.set(usuario, {
+          ...this.moderacionDe(usuario),
+          public_blocked_at: null,
+          public_blocked_reason: null,
+        })
+        return respuesta
+      }
+      case 'require_public_rename': {
+        const campo = argumentos.rename_field
+        if (campo !== 'name' && campo !== 'slug' && campo !== 'both') {
+          return error('22023', 'invalid_rename_field')
+        }
+        const respuesta = registrar('require_rename', {
+          user_id: usuario,
+          details: { field: campo },
+        })
+        this.pedirCambio(usuario, campo, motivo)
+        return respuesta
+      }
+      case 'hide_public_plant':
+      case 'release_public_plant': {
+        if (!planta) return error('P0002', 'plant_not_found')
+        const ocultar = nombre === 'hide_public_plant'
+        if (Boolean(planta.public_hidden_at) === ocultar) return json(null)
+        const respuesta = registrar(ocultar ? 'hide_plant' : 'release_plant', {
+          user_id: planta.user_id,
+          plant_id: planta.id,
+          plant_code: planta.code ?? null,
+        })
+        planta.public_hidden_at = ocultar ? this.ahora() : null
+        planta.public_hidden_reason = ocultar ? motivo : null
+        return respuesta
+      }
+      case 'add_blocked_word': {
+        const palabra = palabraNormalizada(texto(argumentos.new_word))
+        if (palabra.length < 3 || palabra.length > 40) {
+          return error('22023', 'invalid_word', { min: 3, max: 40 })
+        }
+        if (typeof argumentos.match_whole_word !== 'boolean') {
+          return error('22023', 'whole_word_required')
+        }
+        const existente = this.palabras.find((p) => p.word === palabra)
+        if (existente) {
+          return error('23505', 'duplicate_word', {
+            word: palabra,
+            whole_word: existente.whole_word,
+          })
+        }
+        const respuesta = registrar('add_blocked_word', { word: palabra })
+        this.palabras.push({
+          word: palabra,
+          whole_word: argumentos.match_whole_word,
+          created_at: this.ahora(),
+          created_by: actor,
+        })
+        return respuesta
+      }
+      case 'remove_blocked_word': {
+        const palabra = palabraNormalizada(texto(argumentos.target_word))
+        if (!this.palabras.some((p) => p.word === palabra)) {
+          return error('P0002', 'word_not_found')
+        }
+        const respuesta = registrar('remove_blocked_word', { word: palabra })
+        this.palabras = this.palabras.filter((p) => p.word !== palabra)
+        return respuesta
+      }
+      default:
+        throw new Error('función de moderación sin simular')
     }
   }
 

@@ -8,6 +8,8 @@ describe('esPantallaDeTrabajo', () => {
       '/coleccion/abc-123',
       '/coleccion/abc-123/editar',
       '/administracion/catalogo',
+      '/administracion/colecciones',
+      '/administracion/colecciones/palabras',
       '/iniciar-sesion',
       '/iniciar-sesion/factor-one',
       '/registro/verificar',
