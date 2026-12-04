@@ -47,6 +47,8 @@ Con el #202 usa la página de texto del design system (`src/components/TextPage.
 
 **Texto revisado y aprobado por el responsable del proyecto el 22 de noviembre de 2026.** Lo redactó un agente comprobándolo contra el código el 21 de noviembre de 2026. No es asesoría legal y no lo ha revisado nadie con criterio legal (ley peruana de protección de datos personales); sigue siendo conveniente. La página no lo dice; lo dicen este README y el comentario de `PrivacyPage.tsx`.
 
+Con el #379 (moderación de las colecciones públicas) se añadió que el equipo puede retirar de lo público una colección o una planta y pedir que cambie el nombre o la dirección, siempre con un motivo que ve el dueño en la app; que ve las fotos de lo retirado mientras lo esté; la lista de palabras no permitidas; lo que guardan el perfil y la planta en ese caso, y que el registro de moderación se conserva aunque se elimine la cuenta. Fecha del texto: 4 de diciembre de 2026. **Pendiente de aprobar por el responsable**, como lo añadido con el #372.
+
 Contacto: `src/privacy/contact.ts`, constante `PRIVACY_CONTACT` (el correo que indicó el responsable). Si se deja vacía o con el marcador `CONTACTO_PENDIENTE`, la página dice que aún no hay un medio de contacto publicado.
 
 Afirmaciones que debe verificar una persona (revisadas contra el código el 21 de noviembre de 2026, tras el modo sin conexión, los eventos de uso, Sentry, la cola de propuestas y la exportación):

@@ -325,4 +325,133 @@ describe('PublicCollectionPanel', () => {
     expect(store.calls).toEqual([])
     await expectNoAxeViolations()
   })
+
+  describe('moderación (#379)', () => {
+    it('retirada: el aviso con el motivo en lugar del interruptor', async () => {
+      renderPanel(
+        memoryPublicCollection({
+          profile: {
+            ...PUBLIC,
+            since: null,
+            retiredReason: 'El nombre suplanta a otra persona.',
+          },
+        }),
+      )
+      expect(
+        await screen.findByRole('heading', {
+          name: 'El equipo de orqui.app retiró tu colección pública',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Motivo: El nombre suplanta a otra persona.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('switch')).toBeNull()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute(
+        'href',
+        '/privacidad',
+      )
+      await expectNoAxeViolations()
+    })
+
+    it('cambio pedido: el aviso y el formulario abierto; al publicar, se va', async () => {
+      const user = userEvent.setup()
+      const store = renderPanel(
+        memoryPublicCollection({
+          profile: {
+            name: null,
+            slug: 'ana-lopez',
+            since: null,
+            renameRequest: { field: 'name', reason: 'Nombre ofensivo.' },
+          },
+        }),
+      )
+      expect(
+        await screen.findByRole('heading', {
+          name: 'El equipo de orqui.app te pide cambiar el nombre público',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Motivo: Nombre ofensivo.')).toBeInTheDocument()
+      expect(nameField()).toHaveValue('')
+      expect(slugField()).toHaveValue('ana-lopez')
+      await expectNoAxeViolations()
+
+      await user.type(nameField(), 'Ana')
+      await user.click(
+        screen.getByRole('button', { name: 'Hacer pública mi colección' }),
+      )
+      expect(
+        await screen.findByText('Tu colección ya es pública.'),
+      ).toBeInTheDocument()
+      expect(store.profile.renameRequest).toBeUndefined()
+      expect(
+        screen.queryByRole('heading', { name: /te pide cambiar/ }),
+      ).toBeNull()
+    })
+
+    it('un nombre o una dirección con una palabra no permitida, mientras se escribe', async () => {
+      const user = userEvent.setup()
+      const store = renderPanel(
+        memoryPublicCollection({ blockedWords: ['tonto'] }),
+      )
+      await user.click(await toggle())
+      await user.type(nameField(), 'Los Tontos')
+      await waitFor(() =>
+        expect(nameField()).toHaveAccessibleDescription(
+          expect.stringContaining(
+            'Ese nombre tiene una palabra que no se permite en orqui.app. Prueba con otro.',
+          ) as string,
+        ),
+      )
+      await waitFor(() =>
+        expect(slugField()).toHaveAccessibleDescription(
+          expect.stringContaining(
+            'Esa dirección tiene una palabra que no se permite en orqui.app. Prueba con otra.',
+          ) as string,
+        ),
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Hacer pública mi colección' }),
+      )
+      expect(store.calls).not.toContain('save')
+      expect(nameField()).toHaveValue('Los Tontos')
+      await expectNoAxeViolations()
+    })
+
+    it('si la base lo rechaza al guardar, lo dice en el campo sin perder lo escrito', async () => {
+      const user = userEvent.setup()
+      const store = memoryPublicCollection()
+      store.failNext('save', new PublicCollectionError('slug-not-allowed'))
+      renderPanel(store)
+      await user.click(await toggle())
+      await user.type(nameField(), 'Ana')
+      await user.click(
+        screen.getByRole('button', { name: 'Hacer pública mi colección' }),
+      )
+      await waitFor(() =>
+        expect(slugField()).toHaveAccessibleDescription(
+          expect.stringContaining('Esa dirección tiene una palabra') as string,
+        ),
+      )
+      expect(slugField()).toHaveValue('ana')
+    })
+
+    it('si el equipo la retira mientras se escribe, al guardar muestra el aviso', async () => {
+      const user = userEvent.setup()
+      const store = renderPanel()
+      await user.click(await toggle())
+      await user.type(nameField(), 'Ana')
+      store.profile = { ...store.profile, retiredReason: 'Fotos ajenas.' }
+      await user.click(
+        screen.getByRole('button', { name: 'Hacer pública mi colección' }),
+      )
+      expect(
+        await screen.findByText('Motivo: Fotos ajenas.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'El equipo de orqui.app acaba de retirar tu colección: no se puede hacer pública.',
+      )
+      expect(screen.queryByRole('switch')).toBeNull()
+    })
+  })
 })

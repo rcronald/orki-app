@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { Page } from '../components/Page.tsx'
 import { useUrlFieldText } from '../routes/useUrlFieldText.ts'
+import { AdminSections } from './AdminSections.tsx'
 import { CatalogAdminView } from './CatalogAdminView.tsx'
 import { supabaseCatalogAdminSource } from './source.ts'
 import {
@@ -61,7 +62,11 @@ export default function CatalogAdminPage() {
   )
 
   return (
-    <Page title="Administración del catálogo" width="full">
+    <Page
+      title="Administración del catálogo"
+      width="full"
+      before={<AdminSections />}
+    >
       <CatalogAdminView
         state={state}
         onStateChange={onStateChange}

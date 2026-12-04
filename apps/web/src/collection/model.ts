@@ -61,9 +61,12 @@ import { isFlowerPattern, type FlowerPattern } from './labels.ts'
  * flower_secondary_color, flower_lip_color, flower_pattern y
  * flower_color_detail (#363): el resto del color de la flor, junto al
  * principal (flower_color).
+ *
+ * public_hidden_reason (#379): el motivo si el equipo ocultó la planta de lo
+ * público (null si no). El dueño lo lee y no lo escribe.
  */
 export const COLLECTION_PLANT_SELECT =
-  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, flower_secondary_color, flower_lip_color, flower_pattern, flower_color_detail, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status, characteristics), genus:genus_id (id, name, details), code, notes'
+  'id, entered_name, type, validation, status, acquired_on, origin, location, nickname, flower_color, flower_secondary_color, flower_lip_color, flower_pattern, flower_color_detail, plant_photos (photo_path, thumbnail_path, in_bloom, position), photo_count, created_at, updated_at, species:species_id (id, scientific_name, type, status, characteristics), genus:genus_id (id, name, details), code, notes, public_hidden_reason'
 
 /** Tabla embebida con la foto principal (ver COLLECTION_PLANT_SELECT). */
 export const MAIN_PHOTO_TABLE = 'plant_photos'
@@ -117,6 +120,8 @@ export type CollectionPlantRow = Pick<
   flower_lip_color?: FlowerColor | null
   flower_pattern?: string | null
   flower_color_detail?: string | null
+  /** Motivo de la ocultación de lo público (#379); opcional como los de arriba. */
+  public_hidden_reason?: string | null
   /**
    * Identificador (#264). Nunca es null en la base, pero los tipos generados
    * dan nullable toda columna generada y postgrest-js lo infiere así.
@@ -242,6 +247,12 @@ export interface CollectionPlant {
   code: string | null
   /** Notas libres de la persona (#264), hasta 2000 caracteres; null si no hay. */
   notes: string | null
+  /**
+   * Si el equipo de orqui.app la ocultó de lo público (#379), el motivo; si
+   * no, null. Opcional: una copia sin conexión anterior no lo trae (se lee
+   * como null) y viaja en la copia tal cual, así el aviso se ve sin conexión.
+   */
+  publicHiddenReason?: string | null
 }
 
 /**
@@ -326,5 +337,6 @@ export function toCollectionPlant(row: CollectionPlantRow): CollectionPlant {
     photoCount: photoCountOf(row.photo_count, main?.photo_path ?? null),
     code: row.code,
     notes: row.notes,
+    publicHiddenReason: textOf(row.public_hidden_reason),
   }
 }

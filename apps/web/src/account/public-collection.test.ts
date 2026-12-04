@@ -74,6 +74,22 @@ describe('fromPostgrest', () => {
       'new row for relation "profiles" violates check constraint "profiles_public_name_valid"',
       'name-invalid',
     ],
+    // Moderación (#379).
+    [
+      '23514',
+      'new row for relation "profiles" violates check constraint "profiles_public_name_allowed"',
+      'name-not-allowed',
+    ],
+    [
+      '23514',
+      'new row for relation "profiles" violates check constraint "profiles_public_slug_allowed"',
+      'slug-not-allowed',
+    ],
+    [
+      '23514',
+      'new row for relation "profiles" violates check constraint "profiles_public_not_blocked"',
+      'retired',
+    ],
     ['23514', 'violates check constraint "otra"', 'failed'],
     ['42501', 'permission denied', 'failed'],
   ])('%s %s → %s', (code, message, reason) => {
@@ -137,7 +153,7 @@ describe('createSupabasePublicCollectionServices', () => {
     public_since: '2026-12-03T15:00:00+00:00',
   }
 
-  it('lee las tres columnas del perfil propio; sin fila, privada', async () => {
+  it('lee las columnas públicas y las de moderación del perfil propio; sin fila, privada', async () => {
     const fake = fakeClient({ data: row, error: null, status: 200 })
     const services = createSupabasePublicCollectionServices({
       getClient: () => Promise.resolve(fake.client),
@@ -146,10 +162,15 @@ describe('createSupabasePublicCollectionServices', () => {
       name: 'Ana',
       slug: 'ana',
       since: '2026-12-03T15:00:00+00:00',
+      retiredReason: null,
+      renameRequest: null,
     })
     expect(fake.requests).toEqual([
       { from: 'profiles' },
-      { select: 'public_name, public_slug, public_since' },
+      {
+        select:
+          'public_name, public_slug, public_since, public_blocked_reason, public_rename_field, public_rename_reason',
+      },
       { eq: ['id', USER] },
     ])
 
@@ -159,6 +180,31 @@ describe('createSupabasePublicCollectionServices', () => {
         getClient: () => Promise.resolve(empty.client),
       }).load(USER),
     ).toEqual({ name: null, slug: null, since: null })
+  })
+
+  it('lee la retirada y el cambio pedido por el equipo (#379)', async () => {
+    const fake = fakeClient({
+      data: {
+        ...row,
+        public_since: null,
+        public_name: null,
+        public_blocked_reason: 'Suplanta a otra persona.',
+        public_rename_field: 'name',
+        public_rename_reason: 'Nombre ofensivo.',
+      },
+      error: null,
+      status: 200,
+    })
+    const services = createSupabasePublicCollectionServices({
+      getClient: () => Promise.resolve(fake.client),
+    })
+    expect(await services.load(USER)).toEqual({
+      name: null,
+      slug: 'ana',
+      since: null,
+      retiredReason: 'Suplanta a otra persona.',
+      renameRequest: { field: 'name', reason: 'Nombre ofensivo.' },
+    })
   })
 
   it('publica con el nombre y la dirección limpios, tras asegurar el perfil', async () => {
@@ -202,6 +248,8 @@ describe('createSupabasePublicCollectionServices', () => {
       name: 'Ana',
       slug: 'ana',
       since: null,
+      retiredReason: null,
+      renameRequest: null,
     })
     expect(fake.requests).toContainEqual({ update: { public_since: null } })
   })
@@ -234,5 +282,30 @@ describe('createSupabasePublicCollectionServices', () => {
     expect(fake.requests).toEqual([
       { rpc: ['check_collection_slug', { candidate: 'ana' }] },
     ])
+  })
+
+  it('una dirección con una palabra no permitida (#379)', async () => {
+    const fake = fakeClient({ data: 'not_allowed', error: null, status: 200 })
+    const services = createSupabasePublicCollectionServices({
+      getClient: () => Promise.resolve(fake.client),
+    })
+    expect(await services.check('x')).toBe('not_allowed')
+  })
+
+  it('comprueba el nombre con check_public_name (#379)', async () => {
+    const fake = fakeClient({ data: 'not_allowed', error: null, status: 200 })
+    const services = createSupabasePublicCollectionServices({
+      getClient: () => Promise.resolve(fake.client),
+    })
+    expect(await services.checkName('  Ana   López ')).toBe(true)
+    expect(fake.requests).toEqual([
+      { rpc: ['check_public_name', { candidate: 'Ana López' }] },
+    ])
+    const allowed = fakeClient({ data: 'allowed', error: null, status: 200 })
+    expect(
+      await createSupabasePublicCollectionServices({
+        getClient: () => Promise.resolve(allowed.client),
+      }).checkName('Ana'),
+    ).toBe(false)
   })
 })

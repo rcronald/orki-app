@@ -143,7 +143,7 @@ select pruebas.iguales(
   'columnas públicas de profiles',
   (select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod), ', ' order by a.attnum)
      from pg_attribute a
-     where a.attrelid = 'public.profiles'::regclass and a.attname like 'public\_%'),
+     where a.attrelid = 'public.profiles'::regclass and a.attname in ('public_name', 'public_slug', 'public_since')),
   'public_name:text, public_slug:text, public_since:timestamp with time zone'
 );
 insert into public.profiles (id) values ('user_nuevo');
@@ -511,6 +511,22 @@ select pruebas.iguales(
   'Cattleya rarísima (total 1, página 1) / 0 / ninguna'
 );
 
+-- prueba: una planta ocultada por un administrador (#377) desaparece de la colección, y sus fotos con ella, como una que no está activa
+-- El resto de la moderación está en moderacion.sql.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_admin", "role": "authenticated", "app_role": "catalog_admin"}';
+select public.hide_public_plant('aaaaaaaa-0000-4000-8000-000000000001', 'Foto inapropiada');
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select pruebas.iguales(
+  'colección, ficha, fotos y listado',
+  pg_temp.coleccion('orquideas-de-ana')
+    || ' / ' || (select count(*) from public.get_public_plant('orquideas-de-ana', 'aaaaaaaa-0000-4000-8000-000000000001'))
+    || ' / ' || pg_temp.fotos_visibles()
+    || ' / ' || pg_temp.coleccionistas(),
+  'Cattleya rarísima (total 1, página 1) / 0 / ninguna / Álvaro:alvaro:1:-, Ana Orquídeas:orquideas-de-ana:1:- (total 2, página 1)'
+);
+
 -- prueba: el dueño activa su colección con un update de su perfil; la base limpia los textos y fija la fecha
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "user_nuevo", "role": "authenticated"}';
@@ -704,6 +720,7 @@ select pruebas.iguales(
      from pg_proc p
      where p.oid::regprocedure::text = any (pruebas.funciones_de_colecciones_publicas())),
   'check_collection_slug(text) s definer=true search_path="" anon=false authenticated=true service_role=false; '
+    || 'check_public_name(text) s definer=true search_path="" anon=false authenticated=true service_role=false; '
     || 'get_public_collector(text) s definer=true search_path="" anon=true authenticated=true service_role=false; '
     || 'get_public_plant(text,uuid) s definer=true search_path="" anon=true authenticated=true service_role=false; '
     || 'is_public_plant_photo(text) s definer=true search_path="" anon=true authenticated=true service_role=false; '

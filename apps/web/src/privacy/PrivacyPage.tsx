@@ -53,6 +53,15 @@ import {
 // eliminación de la cuenta. Redactado por un agente a partir de las
 // decisiones del responsable del 3 de diciembre de 2026; pendiente de aprobar
 // por el responsable.
+// Con el #379 (moderación de las colecciones públicas, #376) se añadieron que
+// el equipo puede retirar una colección u ocultar una planta de lo público,
+// o pedir que cambie el nombre o la dirección, siempre con un motivo que ve
+// el dueño; la lista de palabras no permitidas; lo que guarda el perfil y la
+// planta en ese caso; que el equipo ve las fotos de lo retirado para
+// revisarlo, y que el registro de esas acciones se conserva aunque se
+// elimine la cuenta. Redactado por un agente a partir de las decisiones del
+// responsable del 4 de diciembre de 2026; pendiente de aprobar por el
+// responsable.
 // PrivacyPage.test.tsx comprueba que no falta ninguna frase del texto
 // aprobado, y user-data-columns.test.tsx, que este texto y el diálogo citan
 // cada columna que rellena el usuario en plants, plant_photos y
@@ -62,8 +71,8 @@ import {
 // El enlace de volver lo pone TextPage según de dónde se vino.
 
 /** Fecha de la última actualización del texto, en el formato que se muestra. */
-const PRIVACY_LAST_UPDATED = '3 de diciembre de 2026'
-const PRIVACY_LAST_UPDATED_ISO = '2026-12-03'
+const PRIVACY_LAST_UPDATED = '4 de diciembre de 2026'
+const PRIVACY_LAST_UPDATED_ISO = '2026-12-04'
 
 function sections(state: unknown): TextPageSection[] {
   return [
@@ -81,7 +90,10 @@ function sections(state: unknown): TextPageSection[] {
               (como tu nombre y tu foto). Además, orqui.app guarda un perfil con
               tu identificador de usuario y el idioma de la app. Si haces
               pública tu colección, el perfil guarda también el nombre público y
-              la dirección que elijas y desde cuándo es pública.
+              la dirección que elijas y desde cuándo es pública. Si el equipo de
+              orqui.app la retira o te pide cambiar el nombre o la dirección,
+              guarda también el motivo y la fecha; y si oculta una planta de lo
+              público, la planta guarda el motivo y la fecha.
             </li>
             <li>
               <strong>Tus plantas:</strong> lo que registras de cada una: el
@@ -287,6 +299,18 @@ function sections(state: unknown): TextPageSection[] {
             que alguien ya vio o guardó mientras era pública (por ejemplo, una
             captura de pantalla) no se puede retirar.
           </p>
+          <p>
+            El equipo de orqui.app puede retirar de lo público tu colección
+            entera o una planta concreta, por ejemplo si el nombre, la
+            dirección, las fotos o las notas son ofensivos o suplantan a
+            alguien, y pedirte que cambies el nombre público o la dirección.
+            Siempre lo hace con un motivo, que ves en Tu cuenta o en la planta,
+            sin correo. Mientras siga retirada, no puedes volver a mostrar la
+            colección ni la planta. Para revisarlas, el equipo puede ver sus
+            fotos mientras estén retiradas. El nombre público y la dirección
+            tampoco pueden llevar palabras de una lista de insultos y términos
+            inapropiados.
+          </p>
         </>
       ),
     },
@@ -379,6 +403,13 @@ function sections(state: unknown): TextPageSection[] {
             (llevan tu identificador, no tu correo). Tampoco el registro de
             cambios del catálogo: si ya se resolvió un nombre que escribiste,
             ese nombre sigue ahí, sin decir de quién era.
+          </p>
+          <p>
+            Tampoco se borra el registro de lo que el equipo hizo con tu
+            colección pública (retirarla, ocultar una planta o pedirte un
+            cambio): guarda quién lo hizo, cuándo, el motivo, tu identificador y
+            el nombre público, la dirección y el identificador de la planta que
+            había en ese momento.
           </p>
           <h3 className="orki-textpage__subheading">
             Borrar un registro o una planta
