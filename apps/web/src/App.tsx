@@ -47,6 +47,10 @@ const OwnershipCheckPage = lazy(() => import('./pages/OwnershipCheckPage.tsx'))
 // administradores, así que va en su propio chunk y no lo descarga nadie más.
 const CatalogAdminPage = lazy(() => import('./backoffice/CatalogAdminPage.tsx'))
 
+// Moderación de las colecciones públicas (/administracion/colecciones, #378),
+// también solo para administradores y en su propio chunk.
+const ModerationPage = lazy(() => import('./backoffice/ModerationPage.tsx'))
+
 // La pantalla de cuenta (/cuenta, #110) va en este mismo chunk, sin carga
 // diferida: usa Clerk, y una página diferida que importa @clerk/react hace que
 // el empaquetador saque Clerk a un chunk compartido, lo que añade entradas de
@@ -202,6 +206,14 @@ function App({ appEnv, clerkPublishableKey }: AppProps) {
                     }
                   >
                     <CatalogAdminPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path={`${PATHS.moderation}/*`}
+                element={
+                  <Suspense fallback={TEXT_PAGE_LOADING}>
+                    <ModerationPage />
                   </Suspense>
                 }
               />

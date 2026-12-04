@@ -142,7 +142,7 @@ orki-app/
 │       │   ├── account/       Tu cuenta y eliminación de la cuenta
 │       │   ├── assets/        Marca, ilustraciones, portada y sin-foto.svg
 │       │   ├── auth/          Proveedor de Clerk, apariencia, estados, controles de cuenta, rol, rutas protegidas y token para Supabase
-│       │   ├── backoffice/    Backoffice del catálogo (/administracion/catalogo, chunk propio)
+│       │   ├── backoffice/    Backoffice: catálogo y moderación de colecciones (/administracion, chunks propios)
 │       │   ├── catalog/       Catálogo público (/catalogo)
 │       │   ├── collection/    Colección del usuario en memoria: lectura, almacén compartido, búsqueda, agrupación y contadores
 │       │   ├── components/    Componentes de la app (estructura con la navegación, página)
@@ -221,7 +221,7 @@ La app, pantalla a pantalla:
   varias fotos por planta y fotos de referencia.
 - [Catálogo](docs/app/catalogo.md): búsqueda y catálogo público.
 - [Colecciones públicas](docs/app/colecciones-publicas.md): mostrar la colección desde la cuenta y las páginas de coleccionistas.
-- [Backoffice](docs/app/backoffice.md) del catálogo.
+- [Backoffice](docs/app/backoffice.md) del catálogo y moderación de las colecciones públicas.
 - [Cuenta, privacidad y créditos](docs/app/cuenta-y-privacidad.md).
 - [Marca y design system](docs/app/design-system.md)
   y la guía de [piezas de interfaz](docs/piezas-de-interfaz.md).

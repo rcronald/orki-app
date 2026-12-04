@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Locator, Page } from '@playwright/test'
-import { ADMIN, ESPECIES, GENEROS, PLANTAS, USUARIO } from './soporte/datos.ts'
+import {
+  ADMIN,
+  ESPECIES,
+  GENEROS,
+  OTRO_USUARIO,
+  PLANTAS,
+  USUARIO,
+} from './soporte/datos.ts'
 import { expect, test } from './soporte/fixtures.ts'
 import type { SupabaseSimulado } from './soporte/supabase-simulado.ts'
 
@@ -410,6 +417,29 @@ test.describe('backoffice', () => {
     await page.getByRole('tab', { name: /^Por validar/ }).click()
     await expect(page.getByText('2 grupos por validar')).toBeVisible()
     await medir(page, 'backoffice: propuestas')
+  })
+
+  test('moderación de las colecciones públicas', async ({ page, supabase }) => {
+    supabase.publicar(OTRO_USUARIO, 'Ana', 'ana-orquideas')
+    supabase.ocultar(PLANTAS.propuestaAjena, 'Datos personales en la nota.')
+    await abrirYMedir(
+      page,
+      'backoffice: colecciones públicas',
+      '/administracion/colecciones',
+      (p) => p.getByRole('link', { name: 'Ana', exact: true }),
+    )
+    await abrirYMedir(
+      page,
+      'backoffice: detalle de una colección',
+      `/administracion/colecciones?coleccion=${OTRO_USUARIO}`,
+      (p) => p.getByRole('button', { name: /^Volver a mostrar/ }),
+    )
+    await abrirYMedir(
+      page,
+      'backoffice: palabras no permitidas',
+      '/administracion/colecciones/palabras',
+      (p) => p.getByText('2 palabras en la lista.'),
+    )
   })
 })
 

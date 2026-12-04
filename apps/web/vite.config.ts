@@ -187,7 +187,17 @@ export default defineConfig({
         // portada se ve igual con el fondo de la foto y su texto alternativo.
         // Ya no entra en globPatterns; se nombra por si algún día vuelve una
         // extensión de imagen.
-        globIgnores: ['**/portada-*.avif', '**/portada-*.jpg'],
+        //
+        // Tampoco la moderación de las colecciones públicas (#378): solo la
+        // abre un administrador, cada acción necesita la red y el precaché
+        // está en su presupuesto. Si una pestaña vieja la pide tras un
+        // despliegue y ya no existe, la red de seguridad de
+        // src/pwa/recarga-por-version.ts recarga la página.
+        globIgnores: [
+          '**/portada-*.avif',
+          '**/portada-*.jpg',
+          '**/ModerationPage-*.js',
+        ],
         // Cualquier navegación sin coincidencia en caché responde con index.html,
         // así que todas las rutas de la app (src/routes/paths.ts, incluidas las
         // subrutas de Clerk como /iniciar-sesion/sso-callback) se abren y se
