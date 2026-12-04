@@ -4,14 +4,14 @@
 -- orden sobre una base vacía. Estas pruebas comprueban además que el resultado tiene las
 -- piezas que el resto de pruebas y la app dan por hechas.
 
--- prueba: existen las trece tablas del esquema en public
+-- prueba: existen las quince tablas del esquema en public
 select pruebas.iguales(
   'tablas de public',
   (select string_agg(c.relname, ', ' order by c.relname)
      from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')),
-  'catalog_audit_log, genera, genus_abbreviations, plant_log_entries, plant_photos, plants, product_events, profiles, species, species_merge_keys, '
-    || 'species_names, species_photo_rejections, species_photos'
+  'blocked_words, catalog_audit_log, collection_moderation_log, genera, genus_abbreviations, plant_log_entries, plant_photos, plants, '
+    || 'product_events, profiles, species, species_merge_keys, species_names, species_photo_rejections, species_photos'
 );
 
 -- prueba: los enumerados tienen los valores acordados, en orden
@@ -56,7 +56,7 @@ select pruebas.iguales(
     || 'genus_abbreviations.set_updated_at:O, plant_log_entries.check_plant:O, plant_photos.check_plant:O, plant_photos.sync_plant:O, '
     || 'plants.check_log_owner:O, plants.check_photos_owner:O, plants.copy_photo_to_photos:O, plants.copy_photo_to_photos_on_update:O, '
     || 'plants.keep_code:O, plants.remove_main_photo:O, plants.set_updated_at:O, '
-    || 'plants.sync_with_species:O, plants.tag_code:O, profiles.clean_public_profile:O, profiles.delete_plant_code_counters:O, profiles.delete_product_events:O, profiles.set_updated_at:O, species.audit_change:O, '
+    || 'plants.sync_with_species:O, plants.tag_code:O, profiles.clean_public_profile:O, profiles.delete_plant_code_counters:O, profiles.delete_product_events:O, profiles.moderate_public_profile:O, profiles.set_updated_at:O, species.audit_change:O, '
     || 'species.propagate_to_plants:O, species.set_updated_at:O, '
     || 'species.validate_edited_imported:O, species_names.audit_change:O, '
     || 'species_names.set_updated_at:O, species_photos.check_not_rejected:O, species_photos.set_updated_at:O'
@@ -84,6 +84,7 @@ select pruebas.iguales(
     || 'clean_catalog_note definer=false search_path=""; '
     || 'clean_catalog_text definer=false search_path=""; '
     || 'clean_genus_name definer=false search_path=""; '
+    || 'clean_moderation_reason definer=false search_path=""; '
     || 'clean_name_language definer=false search_path=""; '
     || 'clean_public_profile definer=false search_path=""; '
     || 'copy_legacy_plant_photos definer=false search_path=""; '
@@ -92,8 +93,13 @@ select pruebas.iguales(
     || 'current_catalog_action_id definer=false search_path=""; '
     || 'delete_profile_events definer=true search_path=""; '
     || 'delete_profile_plant_codes definer=true search_path=""; '
+    || 'has_blocked_word definer=false search_path=""; '
     || 'keep_plant_code definer=true search_path=""; '
     || 'log_catalog_action definer=false search_path=""; '
+    || 'log_moderation_action definer=false search_path=""; '
+    || 'moderate_public_profile definer=true search_path=""; '
+    || 'moderation_words definer=false search_path=""; '
+    || 'normalize_blocked_word definer=false search_path=""; '
     || 'plant_code_prefix definer=false search_path=""; '
     || 'propagate_species_to_plants definer=true search_path=""; '
     || 'raise_catalog_error definer=false search_path=""; '
