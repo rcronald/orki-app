@@ -37,7 +37,11 @@ import type { OwnershipExtras, SpeciesExtraName } from './ownership.ts'
 //   que viajan dentro de la especie y el género de cada planta: una copia
 //   anterior no los trae y quedan en null (sin texto) hasta la siguiente
 //   lectura, sin descartar la copia. Igual con el resto del color de la flor
-//   (#363): secundario, labelo, patrón y detalle quedan en null.
+//   (#363): secundario, labelo, patrón y detalle quedan en null. Y con el
+//   motivo de la ocultación de lo público (#379, publicHiddenReason): viaja
+//   en la planta guardada, así el aviso se ve también sin conexión; una
+//   copia anterior no lo trae y se lee como sin ocultar hasta la siguiente
+//   lectura.
 // - La foto principal (#186): desde que se lee de plant_photos y no de las
 //   columnas de foto de plants, la planta en memoria sigue teniendo los
 //   mismos campos (photoPath, thumbnailPath y photoInBloom, los de la

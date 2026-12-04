@@ -89,6 +89,18 @@ describe('enlace al detalle', () => {
   })
 })
 
+it('una planta ocultada de lo público lo dice con el motivo (#379)', async () => {
+  const { source } = fakeSource()
+  renderCard(source, {
+    ...withPhoto(),
+    publicHiddenReason: 'La nota tiene un teléfono.',
+  })
+  expect(screen.getByRole('article')).toHaveTextContent(
+    'Oculta de lo público. Motivo: La nota tiene un teléfono.',
+  )
+  await expectNoAxeViolations()
+})
+
 it('abre las dos opciones de la tarjeta y devuelve el foco con Escape', async () => {
   const { source } = fakeSource()
   const value = { ...withPhoto(), code: 'CAT-012' }

@@ -105,6 +105,25 @@ export const PUBLIC_TEXT = {
   loading: 'Cargando tu colección pública…',
   loadFailed: 'No se pudo cargar si tu colección es pública.',
   retry: 'Volver a intentarlo',
+  // Moderación (#379).
+  retiredTitle: 'El equipo de orqui.app retiró tu colección pública',
+  retiredText:
+    'No se ve en público y no puedes volver a mostrarla mientras siga retirada. Tus plantas siguen igual en Mi colección.',
+  renameTitle: (what: string) =>
+    `El equipo de orqui.app te pide cambiar ${what}`,
+  renameText:
+    'Tu colección quedó privada. Cambia lo que se pide y vuelve a hacerla pública.',
+  renameWhat: {
+    name: 'el nombre público',
+    slug: 'la dirección',
+    both: 'el nombre público y la dirección',
+  },
+  reason: (reason: string) => `Motivo: ${reason}`,
+  doubts: 'Si crees que es un error, escríbenos: el contacto está en',
+  nameNotAllowed:
+    'Ese nombre tiene una palabra que no se permite en orqui.app. Prueba con otro.',
+  slugNotAllowed:
+    'Esa dirección tiene una palabra que no se permite en orqui.app. Prueba con otra.',
   readOnly: {
     offline:
       'Sin conexión: para ver o cambiar tu colección pública hace falta conexión.',
@@ -112,6 +131,8 @@ export const PUBLIC_TEXT = {
       'No se pudo confirmar tu sesión: para ver o cambiar tu colección pública hace falta conexión y la sesión confirmada.',
   },
   failure: {
+    retired:
+      'El equipo de orqui.app acaba de retirar tu colección: no se puede hacer pública.',
     offline: 'Sin conexión: no se guardó nada. Lo que escribiste sigue aquí.',
     'session-ended':
       'Tu sesión terminó: no se guardó nada. Vuelve a iniciar sesión.',
