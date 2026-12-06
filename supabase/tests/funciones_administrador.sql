@@ -382,6 +382,21 @@ select pruebas.iguales(
      where pruebas.incumple_lectura_publica_de_colecciones(f::regprocedure) is not null),
   'nada'
 );
+-- La lista de palabras no permitidas (#377) solo se lee a través de private.has_blocked_word():
+-- leer la tabla directamente la incumple.
+create function public.prueba_lee_la_lista()
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+begin atomic
+  select count(*) from public.blocked_words; end;
+select pruebas.iguales(
+  'leer blocked_words directamente',
+  pruebas.incumple_lectura_publica_de_colecciones('public.prueba_lee_la_lista()'::regprocedure),
+  'depende de table blocked_words'
+);
 select pruebas.comprobar(
   'con el patrón del catálogo, en cambio, las funciones reales lo incumplen',
   pruebas.incumple_lectura_publica('public.get_public_collector(text)'::regprocedure) like 'depende de%table profiles%'

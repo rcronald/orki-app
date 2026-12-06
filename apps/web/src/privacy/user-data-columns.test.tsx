@@ -84,6 +84,12 @@ const PLANTS = {
       'la calcula la base según si el nombre está en el catálogo',
     ),
     photo_count: technical('campo calculado: número de fotos'),
+    public_hidden_at: technical(
+      'la escribe un administrador al ocultar la planta de lo público (#377)',
+    ),
+    public_hidden_reason: technical(
+      'la escribe un administrador al ocultar la planta de lo público (#377)',
+    ),
   },
 } satisfies TableTexts<'plants'>
 

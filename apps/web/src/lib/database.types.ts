@@ -13,6 +13,28 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      blocked_words: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          whole_word: boolean
+          word: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          whole_word?: boolean
+          word: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          whole_word?: boolean
+          word?: string
+        }
+        Relationships: []
+      }
       catalog_audit_log: {
         Row: {
           action: string
@@ -53,6 +75,52 @@ export type Database = {
           row_id?: string | null
           species_id?: string | null
           table_name?: string | null
+        }
+        Relationships: []
+      }
+      collection_moderation_log: {
+        Row: {
+          action: string
+          actor: string
+          collection_name: string | null
+          collection_slug: string | null
+          created_at: string
+          details: NonNullable<Json>
+          id: number
+          plant_code: string | null
+          plant_id: string | null
+          reason: string
+          target_user_id: string | null
+          word: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor: string
+          collection_name?: string | null
+          collection_slug?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          plant_code?: string | null
+          plant_id?: string | null
+          reason: string
+          target_user_id?: string | null
+          word?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string
+          collection_name?: string | null
+          collection_slug?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          plant_code?: string | null
+          plant_id?: string | null
+          reason?: string
+          target_user_id?: string | null
+          word?: string | null
         }
         Relationships: []
       }
@@ -241,6 +309,8 @@ export type Database = {
           origin: string | null
           photo_in_bloom: boolean
           photo_path: string | null
+          public_hidden_at: string | null
+          public_hidden_reason: string | null
           species_id: string | null
           status: Database['public']['Enums']['plant_status']
           thumbnail_path: string | null
@@ -272,6 +342,8 @@ export type Database = {
           origin?: string | null
           photo_in_bloom?: boolean
           photo_path?: string | null
+          public_hidden_at?: string | null
+          public_hidden_reason?: string | null
           species_id?: string | null
           status?: Database['public']['Enums']['plant_status']
           thumbnail_path?: string | null
@@ -301,6 +373,8 @@ export type Database = {
           origin?: string | null
           photo_in_bloom?: boolean
           photo_path?: string | null
+          public_hidden_at?: string | null
+          public_hidden_reason?: string | null
           species_id?: string | null
           status?: Database['public']['Enums']['plant_status']
           thumbnail_path?: string | null
@@ -371,7 +445,12 @@ export type Database = {
           created_at: string
           id: string
           preferred_language: string
+          public_blocked_at: string | null
+          public_blocked_reason: string | null
           public_name: string | null
+          public_rename_field: string | null
+          public_rename_reason: string | null
+          public_rename_requested_at: string | null
           public_since: string | null
           public_slug: string | null
           updated_at: string
@@ -381,7 +460,12 @@ export type Database = {
           created_at?: string
           id?: string
           preferred_language?: string
+          public_blocked_at?: string | null
+          public_blocked_reason?: string | null
           public_name?: string | null
+          public_rename_field?: string | null
+          public_rename_reason?: string | null
+          public_rename_requested_at?: string | null
           public_since?: string | null
           public_slug?: string | null
           updated_at?: string
@@ -390,7 +474,12 @@ export type Database = {
           created_at?: string
           id?: string
           preferred_language?: string
+          public_blocked_at?: string | null
+          public_blocked_reason?: string | null
           public_name?: string | null
+          public_rename_field?: string | null
+          public_rename_reason?: string | null
+          public_rename_requested_at?: string | null
           public_since?: string | null
           public_slug?: string | null
           updated_at?: string
@@ -657,6 +746,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_blocked_word: {
+        Args: { match_whole_word: boolean; new_word: string; reason: string }
+        Returns: number
+      }
       add_genus_abbreviation: {
         Args: { new_abbreviation: string; target_genus_id: string }
         Returns: {
@@ -745,6 +838,7 @@ export type Database = {
         }[]
       }
       check_collection_slug: { Args: { candidate: string }; Returns: string }
+      check_public_name: { Args: { candidate: string }; Returns: string }
       collection_slug_problem: { Args: { slug: string }; Returns: string }
       count_proposal_groups: {
         Args: Record<PropertyKey, never>
@@ -938,7 +1032,15 @@ export type Database = {
           type: Database['public']['Enums']['species_type']
         }[]
       }
+      hide_public_plant: {
+        Args: { reason: string; target_plant_id: string }
+        Returns: number
+      }
       is_catalog_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_moderated_plant_photo: {
+        Args: { object_name: string }
+        Returns: boolean
+      }
       is_pending_plant_photo: {
         Args: { object_name: string }
         Returns: boolean
@@ -953,6 +1055,15 @@ export type Database = {
         Returns: {
           action_id: string
           plant_count: number
+        }[]
+      }
+      list_blocked_words: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          created_by: string
+          whole_word: boolean
+          word: string
         }[]
       }
       list_catalog_genera: {
@@ -999,6 +1110,83 @@ export type Database = {
           total_count: number
           type: Database['public']['Enums']['species_type']
           updated_at: string
+        }[]
+      }
+      list_moderation_collections: {
+        Args: {
+          page_number?: number
+          page_size?: number
+          search_text?: string
+          status_filter?: string
+          target_user_id?: string
+        }
+        Returns: {
+          active_plant_count: number
+          blocked_at: string
+          blocked_reason: string
+          current_page: number
+          hidden_plant_count: number
+          name_not_allowed: boolean
+          public_name: string
+          public_since: string
+          public_slug: string
+          rename_field: string
+          rename_reason: string
+          rename_requested_at: string
+          slug_not_allowed: boolean
+          status: string
+          total_count: number
+          user_id: string
+        }[]
+      }
+      list_moderation_log: {
+        Args: {
+          before_entry_id?: number
+          page_size?: number
+          target_user_id?: string
+        }
+        Returns: {
+          action: string
+          actor: string
+          collection_name: string
+          collection_slug: string
+          created_at: string
+          details: Json
+          entry_id: number
+          has_more: boolean
+          plant_code: string
+          plant_id: string
+          reason: string
+          user_id: string
+          word: string
+        }[]
+      }
+      list_moderation_plants: {
+        Args: {
+          page_number?: number
+          page_size?: number
+          target_user_id: string
+        }
+        Returns: {
+          code: string
+          created_at: string
+          current_page: number
+          display_name: string
+          entered_name: string
+          genus_name: string
+          hidden_at: string
+          hidden_reason: string
+          id: string
+          location: string
+          log_entry_count: number
+          nickname: string
+          notes: string
+          origin: string
+          photo_count: number
+          photo_path: string
+          status: Database['public']['Enums']['plant_status']
+          thumbnail_path: string
+          total_count: number
         }[]
       }
       list_plant_log_entries: {
@@ -1170,6 +1358,18 @@ export type Database = {
         Returns: number
       }
       record_product_events: { Args: { events: Json }; Returns: undefined }
+      release_public_collection: {
+        Args: { reason: string; target_user_id: string }
+        Returns: number
+      }
+      release_public_plant: {
+        Args: { reason: string; target_plant_id: string }
+        Returns: number
+      }
+      remove_blocked_word: {
+        Args: { reason: string; target_word: string }
+        Returns: number
+      }
       reorder_plant_photos: {
         Args: { photo_ids: string[]; target_plant_id: string }
         Returns: {
@@ -1192,6 +1392,14 @@ export type Database = {
         }
       }
       requesting_user_id: { Args: Record<PropertyKey, never>; Returns: string }
+      require_public_rename: {
+        Args: { reason: string; rename_field: string; target_user_id: string }
+        Returns: number
+      }
+      retire_public_collection: {
+        Args: { reason: string; target_user_id: string }
+        Returns: number
+      }
       retire_species_photo: {
         Args: {
           retire_reason: string
