@@ -109,7 +109,7 @@ jobs:
           persist-credentials: false
 
       - name: Configurar Node desde .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -152,7 +152,7 @@ jobs:
       # uv toma su versión de required-version en pyproject.toml e instala el Python de
       # .python-version, como el job de Python del CI. La caché depende de uv.lock.
       - name: Instalar uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           working-directory: scripts/catalog-import
           cache-dependency-glob: uv.lock
