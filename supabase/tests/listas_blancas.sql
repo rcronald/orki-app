@@ -92,7 +92,8 @@ select pruebas.iguales(
 -- prueba: lista blanca de las funciones de public que authenticated puede ejecutar
 -- Las security definer siguen además el patrón de seguridad_general.sql (guardián de
 -- administrador o lectura pública del catálogo). Las de moderación (#377) son de administrador,
--- salvo check_public_name(), del grupo de las colecciones públicas.
+-- salvo check_public_name(), del grupo de las colecciones públicas; list_moderation_collectors()
+-- (#385) también es de administrador.
 select pruebas.iguales(
   'funciones de public ejecutables por authenticated',
   pruebas.funciones_ejecutables('authenticated'),
@@ -128,6 +129,7 @@ select pruebas.iguales(
     || 'list_catalog_genera(text,boolean,integer,integer), '
     || 'list_catalog_species(species_status,uuid,species_type,species_source,integer,uuid,uuid,boolean), '
     || 'list_moderation_collections(text,text,text,integer,integer), '
+    || 'list_moderation_collectors(text,text,integer,integer), '
     || 'list_moderation_log(text,integer,bigint), '
     || 'list_moderation_plants(text,integer,integer), '
     || 'list_plant_log_entries(uuid,plant_log_entry_type,timestamp with time zone,uuid,integer), '

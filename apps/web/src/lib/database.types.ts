@@ -1139,6 +1139,33 @@ export type Database = {
           user_id: string
         }[]
       }
+      list_moderation_collectors: {
+        Args: {
+          page_number?: number
+          page_size?: number
+          search_text?: string
+          status_filter?: string
+        }
+        Returns: {
+          active_plant_count: number
+          blocked_at: string
+          blocked_reason: string
+          current_page: number
+          has_profile: boolean
+          hidden_plant_count: number
+          name_not_allowed: boolean
+          public_name: string
+          public_since: string
+          public_slug: string
+          rename_field: string
+          rename_reason: string
+          rename_requested_at: string
+          slug_not_allowed: boolean
+          status: string
+          total_count: number
+          user_id: string
+        }[]
+      }
       list_moderation_log: {
         Args: {
           before_entry_id?: number
