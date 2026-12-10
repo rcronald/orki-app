@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
-import { ADMIN, OTRO_USUARIO, PLANTAS } from './soporte/datos.ts'
+import { ADMIN, OTRO_USUARIO, PLANTAS, USUARIO } from './soporte/datos.ts'
 import { expect, test } from './soporte/fixtures.ts'
 
 // Moderación de las colecciones públicas en el backoffice (#378, parte de
-// #376), con el rol catalog_admin: el listado con su búsqueda y su filtro, el
+// #376), con el rol catalog_admin: el listado de todos los coleccionistas
+// (#386: sin nombre público, sin perfil, «Perfil público») con su búsqueda,
+// su filtro y sus páginas, el
 // detalle de una colección, retirarla y liberarla, ocultar una planta y
 // volver a mostrarla, pedir un cambio de nombre, el historial con «Cargar
 // más» y la lista de palabras. Cada acción pide un motivo y llega al
@@ -53,25 +55,78 @@ for (const ancho of [360, 1440]) {
     { tag: ancho > 720 ? '@escritorio' : [] },
     async ({ page, supabase, revisarAccesibilidad }) => {
       supabase.publicar(OTRO_USUARIO, 'Ana Orquídeas', 'ana-orquideas')
+      // El perfil del administrador lo crea la app al entrar; aquí ya está,
+      // para que el listado no dependa de cuándo llega esa petición.
+      supabase.perfiles.add(ADMIN)
       await page.setViewportSize({ width: ancho, height: 900 })
 
       // Desde el menú de la cuenta y las secciones de la administración.
       await page.goto('/administracion/catalogo')
       await page
         .getByRole('navigation', { name: 'Administración' })
-        .getByRole('link', { name: 'Colecciones públicas' })
+        .getByRole('link', { name: 'Coleccionistas' })
         .click()
       await expect(
-        page.getByRole('heading', { name: 'Colecciones públicas', level: 1 }),
+        page.getByRole('heading', { name: 'Coleccionistas', level: 1 }),
       ).toBeVisible()
-      await expect(page.getByText('1 colección. Página 1 de 1.')).toBeVisible()
+
+      // Todos, por id de Clerk: el administrador (perfil sin nombre público),
+      // USUARIO (plantas sin perfil) y la colección pública.
+      await expect(
+        page.getByText('3 coleccionistas. Página 1 de 1.'),
+      ).toBeVisible()
+      const tabla = page.getByRole('table', { name: 'Coleccionistas' })
+      const filas = tabla.getByRole('row')
+      await expect(filas).toHaveCount(4)
+      await expect(filas.nth(1).getByRole('rowheader')).toContainText(ADMIN)
+      await expect(filas.nth(1).getByRole('rowheader')).toContainText(
+        'Sin nombre público',
+      )
+      await expect(filas.nth(1).getByRole('cell')).toHaveText([
+        'No',
+        'Privada',
+        '0',
+        '—',
+      ])
+      await expect(filas.nth(2).getByRole('rowheader')).toHaveText(USUARIO)
+      await expect(filas.nth(2).getByRole('link')).toHaveCount(0)
+      await expect(filas.nth(2).getByRole('cell')).toHaveText([
+        'No',
+        'Sin perfil',
+        /^\d+$/,
+        '—',
+      ])
+      await expect(
+        filas.nth(3).getByRole('link', { name: 'Ana Orquídeas' }),
+      ).toBeVisible()
+      await expect(filas.nth(3).getByRole('cell').first()).toHaveText('Sí')
       await sinDesplazamientoHorizontal(page)
       await revisarAccesibilidad(`moderación: listado a ${ancho} px`)
 
+      // «Privada» trae al perfil que nunca activó su colección, no a quien
+      // no tiene perfil.
       await page
-        .getByRole('searchbox', { name: 'Buscar colecciones' })
+        .getByRole('combobox', { name: 'Estado' })
+        .selectOption({ label: 'Privada' })
+      await expect(page).toHaveURL(/estado=private/)
+      await expect(
+        page.getByText('1 coleccionista. Página 1 de 1.'),
+      ).toBeVisible()
+      await expect(tabla.getByRole('link', { name: ADMIN })).toBeVisible()
+      await page
+        .getByRole('combobox', { name: 'Estado' })
+        .selectOption({ label: 'Todos' })
+      await expect(
+        page.getByText('3 coleccionistas. Página 1 de 1.'),
+      ).toBeVisible()
+
+      await page
+        .getByRole('searchbox', { name: 'Buscar coleccionistas' })
         .fill('orquideas')
       await expect(page).toHaveURL(/q=orquideas/)
+      await expect(
+        page.getByText('1 coleccionista. Página 1 de 1.'),
+      ).toBeVisible()
       await page.getByRole('link', { name: 'Ana Orquídeas' }).click()
       await expect(
         page.getByRole('heading', {
@@ -165,13 +220,69 @@ for (const ancho of [360, 1440]) {
       )
 
       // Volver conserva la búsqueda.
-      await page.getByRole('link', { name: 'Volver a las colecciones' }).click()
+      await page
+        .getByRole('link', { name: 'Volver a los coleccionistas' })
+        .click()
       await expect(
-        page.getByRole('searchbox', { name: 'Buscar colecciones' }),
+        page.getByRole('searchbox', { name: 'Buscar coleccionistas' }),
       ).toHaveValue('orquideas')
     },
   )
 }
+
+test(
+  'páginas de coleccionistas, búsqueda por id y un id sin perfil',
+  { tag: '@logica' },
+  async ({ page, supabase }) => {
+    // 24 perfiles más el del administrador, y los dos dueños de plantas sin
+    // perfil (USUARIO y OTRO_USUARIO): 27, dos páginas de 20, por id.
+    for (let i = 0; i < 24; i++) {
+      supabase.perfiles.add(`user_p${String(i).padStart(2, '0')}`)
+    }
+    supabase.perfiles.add(ADMIN)
+    await page.goto('/administracion/colecciones')
+    await expect(
+      page.getByText('27 coleccionistas. Página 1 de 2.'),
+    ).toBeVisible()
+    const tabla = page.getByRole('table', { name: 'Coleccionistas' })
+    const ids = tabla.getByRole('rowheader')
+    await expect(ids).toHaveCount(20)
+    await expect(ids.nth(0)).toContainText(ADMIN)
+    await expect(ids.nth(1)).toHaveText(USUARIO)
+    await expect(ids.nth(2)).toHaveText(OTRO_USUARIO)
+    await expect(ids.nth(3)).toContainText('user_p00')
+    const paginas = page.getByRole('navigation', {
+      name: 'Páginas de coleccionistas',
+    })
+    await paginas.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(page).toHaveURL(/pagina=2/)
+    await expect(
+      page.getByText('27 coleccionistas. Página 2 de 2.'),
+    ).toBeVisible()
+    await expect(ids).toHaveCount(7)
+    await expect(ids.last()).toContainText('user_p23')
+
+    // La búsqueda por el id exacto encuentra a quien no tiene perfil.
+    await page
+      .getByRole('searchbox', { name: 'Buscar coleccionistas' })
+      .fill(USUARIO)
+    await expect(
+      page.getByText('1 coleccionista. Página 1 de 1.'),
+    ).toBeVisible()
+    await expect(tabla.getByRole('cell', { name: 'Sin perfil' })).toBeVisible()
+
+    // Su detalle, abierto a mano: lo dice y no hay acciones.
+    await page.goto(`/administracion/colecciones?coleccion=${USUARIO}`)
+    await expect(
+      page.getByRole('heading', { name: 'Coleccionista sin perfil', level: 1 }),
+    ).toBeVisible()
+    await expect(page.getByText(/no tiene perfil/)).toBeVisible()
+    await expect(page.getByText('Id de Clerk')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Retirar|Liberar|Pedir cambio/ }),
+    ).toHaveCount(0)
+  },
+)
 
 test(
   'pedir un cambio de nombre y el historial con «Cargar más»',

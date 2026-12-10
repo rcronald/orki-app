@@ -7,12 +7,17 @@ import {
   COLLECTIONS_PAGE_SIZE,
   MODERATION_STATUS_LABEL,
   MODERATION_STATUSES,
+  type CollectorWithoutProfile,
   type ModerationCollection,
+  type ModerationCollector,
   type ModerationSource,
   type ModerationStatus,
 } from './moderation.ts'
 import type { ModerationListState } from './moderation-url.ts'
-import { ModerationStatusBadge } from './ModerationParts.tsx'
+import {
+  ModerationStatusBadge,
+  WithoutProfileBadge,
+} from './ModerationParts.tsx'
 import {
   LoadError,
   Notice,
@@ -23,17 +28,19 @@ import {
 import { formatCount, formatDateTime, pageText } from './texts.ts'
 import { useDebouncedValue, useRemoteData } from './useRemoteData.ts'
 
-// Listado de las colecciones públicas para moderar (#378): las públicas, las
-// retiradas, las que tienen un cambio pendiente y las que tienen plantas
-// ocultadas, con búsqueda por nombre, dirección o id del dueño, filtro por
-// estado y paginación. El nombre abre el detalle; la dirección de una
-// colección pública, su página (en otra pestaña).
+// Listado de los coleccionistas en la moderación (#378; todos desde #386,
+// parte de #384): cada perfil, con su colección pública o privada, y cada
+// dueño de plantas sin perfil, por id de Clerk, con búsqueda por nombre,
+// dirección o id exacto, filtro por estado y paginación. El nombre (o el id,
+// si no tiene nombre público) abre el detalle; la dirección de una colección
+// pública, su página (en otra pestaña). Quien no tiene perfil lleva la marca
+// «Sin perfil», sin estado ni enlace al detalle: no hay nada que moderar.
 
 const ALL = 'todas'
 type StatusOption = ModerationStatus | typeof ALL
 const STATUS_OPTIONS: readonly StatusOption[] = [ALL, ...MODERATION_STATUSES]
 const STATUS_OPTION_LABEL: Record<StatusOption, string> = {
-  [ALL]: 'Todas',
+  [ALL]: 'Todos',
   ...MODERATION_STATUS_LABEL,
 }
 
@@ -43,8 +50,8 @@ const TD = 'border-b border-neutral-50 px-space-3 py-space-2 align-middle'
 export const TABLE_LINK =
   'flex min-h-[44px] items-center font-semibold text-secondary underline [overflow-wrap:anywhere]'
 
-function collectionCountText(count: number): string {
-  return `${formatCount(count)} ${count === 1 ? 'colección' : 'colecciones'}`
+function collectorCountText(count: number): string {
+  return `${formatCount(count)} ${count === 1 ? 'coleccionista' : 'coleccionistas'}`
 }
 
 export function ModerationCollections({
@@ -67,10 +74,10 @@ export function ModerationCollections({
   const settledQuery = useDebouncedValue(state.query)
   const typing = settledQuery !== state.query
   const query = settledQuery.trim()
-  const list = useRemoteData<NumberedPage<ModerationCollection>>(
+  const list = useRemoteData<NumberedPage<ModerationCollector>>(
     JSON.stringify({ q: query, estado: state.status, pagina: state.page }),
     (signal) =>
-      source.listCollections({
+      source.listCollectors({
         query,
         status: state.status,
         page: state.page,
@@ -86,26 +93,26 @@ export function ModerationCollections({
     onStateChange({ ...state, query: '', status: null, page: 1 })
 
   const statusText = loading
-    ? 'Cargando colecciones…'
+    ? 'Cargando coleccionistas…'
     : data === null
       ? ''
       : data.total === 0
-        ? 'Ninguna colección coincide.'
-        : `${collectionCountText(data.total)}. ${pageText(data.page, Math.max(pageCount, 1))}.`
+        ? 'Ningún coleccionista coincide.'
+        : `${collectorCountText(data.total)}. ${pageText(data.page, Math.max(pageCount, 1))}.`
 
   return (
     <div className="flex flex-col gap-space-4">
       <p className="max-w-prose text-md text-neutral-700">
-        Las colecciones públicas, las retiradas, las que tienen un cambio de
-        nombre o dirección pendiente y las que tienen alguna planta oculta. Cada
-        acción pide un motivo, que ve su dueño en la app, y queda en el
-        historial.
+        Todos los coleccionistas, por id de Clerk: los que tienen perfil, con su
+        colección pública o privada, y los que tienen plantas pero todavía no
+        tienen perfil. El nombre abre la moderación de su colección; cada acción
+        pide un motivo, que ve su dueño en la app, y queda en el historial.
       </p>
       <div className="flex flex-wrap items-end gap-space-4">
         <div className="min-w-[0] flex-1 basis-[280px]">
           <SearchField
-            label="Buscar colecciones"
-            placeholder="Nombre, dirección o id del dueño"
+            label="Buscar coleccionistas"
+            placeholder="Nombre, dirección o id exacto"
             value={state.query}
             onValueChange={(value) =>
               onStateChange(
@@ -153,8 +160,8 @@ export function ModerationCollections({
       ) : data !== null && data.rows.length === 0 ? (
         <Notice>
           {filtered
-            ? 'Ninguna colección coincide con la búsqueda.'
-            : 'Todavía no hay colecciones públicas ni moderadas.'}
+            ? 'Ningún coleccionista coincide con la búsqueda.'
+            : 'Todavía no hay coleccionistas.'}
         </Notice>
       ) : (
         <div
@@ -167,14 +174,17 @@ export function ModerationCollections({
           aria-busy={data === null}
           className="overflow-x-auto rounded-lg"
         >
-          <table className="w-full min-w-[560px] border-collapse text-sm">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
             <caption id={`${id}-tabla`} className="sr-only">
-              Colecciones para moderar
+              Coleccionistas
             </caption>
             <thead>
               <tr>
                 <th scope="col" className={TH}>
-                  Colección
+                  Coleccionista
+                </th>
+                <th scope="col" className={TH}>
+                  Perfil público
                 </th>
                 <th scope="col" className={TH}>
                   Estado
@@ -191,24 +201,28 @@ export function ModerationCollections({
               {data === null
                 ? Array.from({ length: 5 }, (_, index) => (
                     <tr key={index} aria-hidden="true">
-                      {Array.from({ length: 4 }, (_, cell) => (
+                      {Array.from({ length: 5 }, (_, cell) => (
                         <td key={cell} className={`${TD} h-[41px]`}>
                           <span className="block h-space-4 w-3/4 rounded-sm bg-neutral-50 motion-safe:animate-pulse" />
                         </td>
                       ))}
                     </tr>
                   ))
-                : data.rows.map((row) => (
-                    <CollectionRow
-                      key={row.userId}
-                      row={row}
-                      href={hrefFor({
-                        ...state,
-                        collection: row.userId,
-                        plantsPage: 1,
-                      })}
-                    />
-                  ))}
+                : data.rows.map((row) =>
+                    row.hasProfile ? (
+                      <CollectionRow
+                        key={row.userId}
+                        row={row}
+                        href={hrefFor({
+                          ...state,
+                          collection: row.userId,
+                          plantsPage: 1,
+                        })}
+                      />
+                    ) : (
+                      <WithoutProfileRow key={row.userId} row={row} />
+                    ),
+                  )}
             </tbody>
           </table>
         </div>
@@ -216,7 +230,7 @@ export function ModerationCollections({
 
       {data !== null && data.total > COLLECTIONS_PAGE_SIZE && (
         <Pagination
-          label="Páginas de colecciones"
+          label="Páginas de coleccionistas"
           page={data.page}
           pageCount={pageCount}
           hasPrevious={data.page > 1}
@@ -228,6 +242,34 @@ export function ModerationCollections({
         />
       )}
     </div>
+  )
+}
+
+/** Si la colección se ve hoy en público, en palabra (no solo con color). */
+function PublicProfileCell({ isPublic }: { isPublic: boolean }) {
+  return (
+    <td className={TD}>
+      {isPublic ? <span className="font-semibold">Sí</span> : 'No'}
+    </td>
+  )
+}
+
+function PlantCountCell({
+  active,
+  hidden,
+}: {
+  active: number
+  hidden: number
+}) {
+  return (
+    <td className={`${TD} text-right tabular-nums`}>
+      {formatCount(active)}
+      {hidden > 0 && (
+        <span className="block text-neutral-700">
+          {formatCount(hidden)} {hidden === 1 ? 'oculta' : 'ocultas'}
+        </span>
+      )}
+    </td>
   )
 }
 
@@ -246,8 +288,11 @@ function CollectionRow({
     <tr>
       <th scope="row" className={`${TD} text-left font-normal`}>
         <Link to={href} className={TABLE_LINK}>
-          {row.name ?? 'Sin nombre'}
+          {row.name ?? row.userId}
         </Link>
+        {row.name === null && (
+          <span className="block text-neutral-700">Sin nombre público</span>
+        )}
         <span className="block text-neutral-700 [overflow-wrap:anywhere]">
           {row.slug === null ? (
             'Sin dirección'
@@ -271,21 +316,43 @@ function CollectionRow({
           </span>
         )}
       </th>
+      <PublicProfileCell isPublic={row.status === 'public'} />
       <td className={TD}>
         <ModerationStatusBadge status={row.status} />
       </td>
-      <td className={`${TD} text-right tabular-nums`}>
-        {formatCount(row.activePlantCount)}
-        {row.hiddenPlantCount > 0 && (
-          <span className="block text-neutral-700">
-            {formatCount(row.hiddenPlantCount)}{' '}
-            {row.hiddenPlantCount === 1 ? 'oculta' : 'ocultas'}
-          </span>
-        )}
-      </td>
+      <PlantCountCell
+        active={row.activePlantCount}
+        hidden={row.hiddenPlantCount}
+      />
       <td className={TD}>
         {row.since === null ? '—' : formatDateTime(row.since)}
       </td>
+    </tr>
+  )
+}
+
+/**
+ * Quien tiene plantas pero no perfil: su id, sin enlace al detalle, y la
+ * marca «Sin perfil» en lugar del estado.
+ */
+function WithoutProfileRow({ row }: { row: CollectorWithoutProfile }) {
+  return (
+    <tr>
+      <th
+        scope="row"
+        className={`${TD} text-left font-semibold text-neutral-900 [overflow-wrap:anywhere]`}
+      >
+        {row.userId}
+      </th>
+      <PublicProfileCell isPublic={false} />
+      <td className={TD}>
+        <WithoutProfileBadge />
+      </td>
+      <PlantCountCell
+        active={row.activePlantCount}
+        hidden={row.hiddenPlantCount}
+      />
+      <td className={TD}>—</td>
     </tr>
   )
 }

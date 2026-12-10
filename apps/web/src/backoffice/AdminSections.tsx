@@ -3,14 +3,15 @@ import { PATHS } from '../routes/paths.ts'
 import { MODERATION_PATHS } from './admin-paths.ts'
 
 // Secciones de la administración (#378): el catálogo y la moderación de las
-// colecciones públicas, con su historial y la lista de palabras. Enlaces (no
+// colecciones públicas (el listado de coleccionistas desde #386), con su
+// historial y la lista de palabras. Enlaces (no
 // pestañas): cada sección es una dirección que se puede abrir en otra pestaña
 // o compartir. La actual lleva aria-current="page", con el aspecto de la
 // pestaña seleccionada del catálogo.
 
 const SECTIONS = [
   { to: PATHS.catalogAdmin, label: 'Catálogo' },
-  { to: MODERATION_PATHS.collections, label: 'Colecciones públicas' },
+  { to: MODERATION_PATHS.collections, label: 'Coleccionistas' },
   { to: MODERATION_PATHS.log, label: 'Historial de moderación' },
   { to: MODERATION_PATHS.words, label: 'Palabras no permitidas' },
 ] as const

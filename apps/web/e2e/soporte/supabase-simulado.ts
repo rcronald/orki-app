@@ -263,6 +263,7 @@ function palabraNormalizada(texto: string): string {
 /** Funciones de moderación de las colecciones públicas (#377): solo administradores. */
 const MODERACION = new Set([
   'list_moderation_collections',
+  'list_moderation_collectors',
   'list_moderation_plants',
   'list_moderation_log',
   'list_blocked_words',
@@ -2756,6 +2757,60 @@ export class SupabaseSimulado {
           lista
             .slice((actual - 1) * tamano, actual * tamano)
             .map((u) => fila(u, lista.length, actual)),
+        )
+      }
+      case 'list_moderation_collectors': {
+        // Listado completo (#385, migración 20261210100000): cada perfil y
+        // cada dueño de plantas sin perfil (sin estado: solo sin filtro), por
+        // id con comparación binaria; búsqueda y páginas como el anterior.
+        const pedido = texto(argumentos.search_text).trim()
+        const buscado = normalizar(pedido)
+        const sinPerfil = [
+          ...new Set(this.datos.plantas.map((p) => p.user_id)),
+        ].filter((u) => !this.perfiles.has(u))
+        const filtro = argumentos.status_filter
+        const lista = [
+          ...[...this.perfiles].filter(
+            (u) => filtro === undefined || estado(u) === filtro,
+          ),
+          ...(filtro === undefined ? sinPerfil : []),
+        ]
+          .filter((u) => {
+            if (buscado === '') return true
+            const p = this.perfilPublicoDe(u)
+            return (
+              normalizar(p.public_name ?? '').includes(buscado) ||
+              (p.public_slug ?? '').includes(pedido.toLowerCase()) ||
+              u === pedido
+            )
+          })
+          .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+        const tamano = Number(argumentos.page_size ?? 20)
+        const paginas = Math.max(1, Math.ceil(lista.length / tamano))
+        const actual = Math.min(
+          Math.max(Number(argumentos.page_number ?? 1), 1),
+          paginas,
+        )
+        return json(
+          lista.slice((actual - 1) * tamano, actual * tamano).map((u) =>
+            this.perfiles.has(u)
+              ? { ...fila(u, lista.length, actual), has_profile: true }
+              : {
+                  ...fila(u, lista.length, actual),
+                  has_profile: false,
+                  public_name: null,
+                  public_slug: null,
+                  public_since: null,
+                  status: null,
+                  blocked_at: null,
+                  blocked_reason: null,
+                  rename_field: null,
+                  rename_reason: null,
+                  rename_requested_at: null,
+                  name_not_allowed: false,
+                  slug_not_allowed: false,
+                },
+          ),
         )
       }
       case 'list_moderation_plants': {

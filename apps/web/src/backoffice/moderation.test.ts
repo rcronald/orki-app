@@ -77,6 +77,7 @@ afterEach(() => {
 
 const COLLECTION_ROW = {
   user_id: USER,
+  has_profile: true,
   public_name: 'Ana',
   public_slug: 'ana',
   public_since: '2026-12-01T15:00:00+00:00',
@@ -94,16 +95,37 @@ const COLLECTION_ROW = {
   current_page: 3,
 }
 
+/** Quien tiene plantas pero no fila en profiles (#384). */
+const WITHOUT_PROFILE_ROW = {
+  user_id: 'user_sin_perfil',
+  has_profile: false,
+  public_name: null,
+  public_slug: null,
+  public_since: null,
+  status: null,
+  active_plant_count: 2,
+  hidden_plant_count: 0,
+  blocked_at: null,
+  blocked_reason: null,
+  rename_field: null,
+  rename_reason: null,
+  rename_requested_at: null,
+  name_not_allowed: false,
+  slug_not_allowed: false,
+  total_count: 41,
+  current_page: 3,
+}
+
 describe('lecturas', () => {
   it('el listado: búsqueda, filtro y página, con el total', async () => {
     fetchMock.mockImplementation(() => jsonResponse([COLLECTION_ROW]))
-    const page = await source.listCollections({
+    const page = await source.listCollectors({
       query: '  ana ',
       status: 'retired',
       page: 3,
     })
     expect(lastRequest()).toEqual({
-      path: 'rpc/list_moderation_collections',
+      path: 'rpc/list_moderation_collectors',
       body: {
         page_size: 20,
         page_number: 3,
@@ -116,6 +138,7 @@ describe('lecturas', () => {
       page: 3,
       rows: [
         {
+          hasProfile: true,
           userId: USER,
           name: 'Ana',
           slug: 'ana',
@@ -137,7 +160,7 @@ describe('lecturas', () => {
 
   it('sin texto ni filtro no los envía; sin filas, total 0', async () => {
     fetchMock.mockImplementation(() => jsonResponse([]))
-    const page = await source.listCollections({
+    const page = await source.listCollectors({
       query: ' ',
       status: null,
       page: 1,
@@ -146,12 +169,74 @@ describe('lecturas', () => {
     expect(page).toEqual({ rows: [], total: 0, page: 1 })
   })
 
+  it('quien no tiene perfil: sin estado ni datos del perfil, con sus plantas', async () => {
+    fetchMock.mockImplementation(() =>
+      jsonResponse([COLLECTION_ROW, WITHOUT_PROFILE_ROW]),
+    )
+    const page = await source.listCollectors({
+      query: '',
+      status: null,
+      page: 3,
+    })
+    expect(page.rows[1]).toEqual({
+      hasProfile: false,
+      userId: 'user_sin_perfil',
+      activePlantCount: 2,
+      hiddenPlantCount: 0,
+    })
+  })
+
   it('una colección por su dueño, o null si ya no existe', async () => {
-    fetchMock.mockImplementation(() => jsonResponse([COLLECTION_ROW]))
-    expect((await source.collection(USER))?.name).toBe('Ana')
-    expect(lastRequest().body).toEqual({ target_user_id: USER })
+    fetchMock.mockImplementation(() =>
+      jsonResponse([
+        Object.fromEntries(
+          Object.entries(COLLECTION_ROW).filter(
+            ([key]) => key !== 'has_profile',
+          ),
+        ),
+      ]),
+    )
+    expect(await source.collection(USER)).toMatchObject({
+      hasProfile: true,
+      name: 'Ana',
+    })
+    expect(lastRequest()).toEqual({
+      path: 'rpc/list_moderation_collections',
+      body: { target_user_id: USER },
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Sin fila en list_moderation_collections(): se busca el id exacto en el
+    // listado completo, por si tiene plantas pero no perfil.
+    fetchMock.mockReset()
     fetchMock.mockImplementation(() => jsonResponse([]))
     expect(await source.collection(USER)).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(lastRequest()).toEqual({
+      path: 'rpc/list_moderation_collectors',
+      body: { search_text: USER, page_size: 100 },
+    })
+  })
+
+  it('un id sin perfil: la fila sin perfil del listado completo', async () => {
+    fetchMock
+      .mockImplementationOnce(() => jsonResponse([]))
+      .mockImplementationOnce(() =>
+        jsonResponse([
+          {
+            ...COLLECTION_ROW,
+            user_id: 'user_otro',
+            public_name: 'user_sin_perfil',
+          },
+          WITHOUT_PROFILE_ROW,
+        ]),
+      )
+    expect(await source.collection('user_sin_perfil')).toEqual({
+      hasProfile: false,
+      userId: 'user_sin_perfil',
+      activePlantCount: 2,
+      hiddenPlantCount: 0,
+    })
   })
 
   it('el historial, por clave, con lo que se pidió cambiar', async () => {
