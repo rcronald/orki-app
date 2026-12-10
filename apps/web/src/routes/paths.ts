@@ -20,6 +20,11 @@ export const PATHS = {
    */
   ownershipCheck: '/ya-la-tengo',
   catalogAdmin: '/administracion/catalogo',
+  /**
+   * Moderación de las colecciones públicas (#378), solo administradores; con
+   * /historial y /palabras debajo (backoffice/AdminSections.tsx).
+   */
+  moderation: '/administracion/colecciones',
   /** Datos de la sesión y eliminación de la cuenta (#110). */
   account: '/cuenta',
   /** Página pública de privacidad (#111). */

@@ -32,6 +32,12 @@ import { groupByGenus } from './selectors.ts'
 //   "-la pequeña" se exporta como "'-la pequeña" (sin el apóstrofo, Excel
 //   lo tomaría por una fórmula y mostraría un error). Las fechas y los textos
 //   fijos de la app nunca empiezan por esos caracteres.
+// - Moderación (#379): no lleva si el equipo ocultó la planta de lo público
+//   ni el motivo. El CSV es el inventario con lo que la persona registró, y
+//   esas columnas no son datos suyos de la planta sino una decisión del
+//   equipo sobre su colección pública (la prueba de columnas de la
+//   privacidad las trata como técnicas); se ven en la app, en la tarjeta y
+//   en la ficha.
 // - Fotos: el archivo no lleva fotos ni rutas, solo "Foto en floración" (de la
 //   principal) y "Número de fotos" (#184).
 // - Columnas añadidas, siempre al final para no mover las de antes (una hoja

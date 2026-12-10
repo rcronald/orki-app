@@ -91,6 +91,9 @@ export interface Planta {
   code?: string
   /** Notas de la planta (#264); sin el campo, null. */
   notes?: string | null
+  /** Ocultada de lo público por un administrador (#377); sin el campo, null. */
+  public_hidden_at?: string | null
+  public_hidden_reason?: string | null
 }
 
 /** Una fila de species_photos (#234), con las columnas que lee la app. */

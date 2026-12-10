@@ -41,6 +41,9 @@ export const DETAIL_TEXT = {
   /** Explica la etiqueta "No identificable". */
   unidentifiable:
     'Revisamos el nombre y no pudimos identificarlo en el catálogo. La planta sigue en tu colección con el nombre que escribiste y la puedes editar como cualquier otra.',
+  /** El equipo la ocultó de lo público (#379), con el motivo. */
+  hiddenFromPublic: (reason: string) =>
+    `El equipo de orqui.app ocultó esta planta de tu colección pública: no se muestra a nadie más. Tú la sigues viendo y editando; solo el equipo puede volver a mostrarla. Motivo: ${reason}`,
   /** «Gestionar planta» (#265): dar de baja y eliminar, plegado al final. */
   actionsLabel: 'Gestionar planta',
   edit: 'Editar planta',

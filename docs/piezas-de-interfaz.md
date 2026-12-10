@@ -326,6 +326,7 @@ type CollectionCardProps = ArticleProps & {
   badge?: ReactNode // insignia, solo si aplica: <StatusBadge status="pending" />
   location?: ReactNode // fila con map-pin («Ubicación:» para el lector)
   code?: string // identificador bajo el nombre: «PHA-001» (#292)
+  notice?: string // aviso tras las notas, dos líneas como mucho (#379)
   photo?: { src: string; alt: string } // sin foto, el marcador sin-foto.svg
   photoCount?: number // con más de 1, el número de fotos sobre la foto
   headingLevel?: 2 | 3 | 4 // h3 por defecto
@@ -349,6 +350,10 @@ lector lo lee en la descripción de la tarjeta («Identificador PHA-001.», con
 el rótulo `sr-only`), antes de «3 fotos» si las hay; el nombre accesible sigue
 siendo el del encabezado. Sin `code` (una copia sin conexión anterior al
 #265), ni línea ni descripción.
+
+Aviso (`notice`, #379): tras las notas, en `orki-card__meta` con
+`line-clamp-2` y `font-semibold`, sin CSS nuevo. Lo usa «Mi colección» para la
+planta que el equipo ocultó de lo público («Oculta de lo público. Motivo: …»).
 
 Número de fotos (`photoCount > 1`, #181): la píldora `orki-count` (la de
 `FiltersButton`, `color-secondary-strong` con el número en `color-neutral-0`)

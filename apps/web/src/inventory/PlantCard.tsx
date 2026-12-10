@@ -68,6 +68,11 @@ export const PlantCard = memo(function PlantCard({
         location={plant.location ?? undefined}
         characteristics={plant.species?.characteristics ?? undefined}
         notes={plant.notes ?? undefined}
+        notice={
+          plant.publicHiddenReason
+            ? `Oculta de lo público. Motivo: ${plant.publicHiddenReason}`
+            : undefined
+        }
         flowerColor={
           plant.flowerColor ? FLOWER_COLOR_LABEL[plant.flowerColor] : undefined
         }

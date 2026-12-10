@@ -84,6 +84,10 @@ const APPROVED_TEXT = [
   'Puedes eliminar un registro de la bitácora desde la ficha de su planta: se borra con su foto. Al eliminar una planta se borran también sus notas, toda su bitácora y todas sus fotos. Las dos cosas necesitan conexión y no se pueden deshacer.',
   'Antes, o cuando quieras, puedes descargar tu inventario en un archivo CSV con «Exportar a CSV», al final de Mi colección. Incluye todas tus plantas, también las perdidas y regaladas, con todos sus datos, sus notas y la fecha en que las registraste. No incluye las fotos ni la bitácora.',
   `Para cualquier consulta sobre tus datos, escribe a ${PRIVACY_CONTACT}.`,
+  // Moderación de las colecciones públicas (#379): pendiente de aprobar por
+  // el responsable.
+  'El equipo de orqui.app puede retirar de lo público tu colección entera o una planta concreta, por ejemplo si el nombre, la dirección, las fotos o las notas son ofensivos o suplantan a alguien, y pedirte que cambies el nombre público o la dirección. Siempre lo hace con un motivo, que ves en Tu cuenta o en la planta, sin correo. Mientras siga retirada, no puedes volver a mostrar la colección ni la planta. Para revisarlas, el equipo puede ver sus fotos mientras estén retiradas. El nombre público y la dirección tampoco pueden llevar palabras de una lista de insultos y términos inapropiados.',
+  'Tampoco se borra el registro de lo que el equipo hizo con tu colección pública (retirarla, ocultar una planta o pedirte un cambio): guarda quién lo hizo, cuándo, el motivo, tu identificador y el nombre público, la dirección y el identificador de la planta que había en ese momento.',
   // Fotos por subir de una planta ya registrada (#284, publicado el 24 de
   // noviembre de 2026).
   'Las fotos de una planta ya registrada que no llegaron a subirse (por ejemplo, si saliste de la pantalla, recargaste la página o te quedaste sin conexión mientras subían), para que puedas subirlas desde su ficha. Se borran al subirlas o al descartarlas, si se entra con otra cuenta en este dispositivo y al eliminar tu cuenta, y caducan a los siete días.',
@@ -136,9 +140,9 @@ describe('PrivacyPage', () => {
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual(['En esta página', ...TOC.map(([title]) => title), 'Contacto'])
-    expect(screen.getByText('3 de diciembre de 2026')).toHaveAttribute(
+    expect(screen.getByText('4 de diciembre de 2026')).toHaveAttribute(
       'datetime',
-      '2026-12-03',
+      '2026-12-04',
     )
     const toc = screen.getByRole('navigation', { name: 'En esta página' })
     expect(
