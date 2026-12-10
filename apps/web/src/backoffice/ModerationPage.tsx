@@ -23,9 +23,10 @@ import { ModerationLog } from './ModerationLog.tsx'
 // parte de #376). Solo para administradores (RequireCatalogAdmin en App.tsx;
 // la protección real es la de la base) y en su propio chunk, como el catálogo.
 //
-// - /administracion/colecciones: el listado, con ?q= (búsqueda), ?estado=,
-//   ?pagina= y, con ?coleccion=<id del dueño>, su detalle (?ppagina= para las
-//   plantas). El detalle conserva los parámetros del listado para volver.
+// - /administracion/colecciones: el listado de los coleccionistas (todos
+//   desde #386), con ?q= (búsqueda), ?estado=, ?pagina= y, con
+//   ?coleccion=<id del dueño>, su detalle (?ppagina= para las plantas). El
+//   detalle conserva los parámetros del listado para volver.
 // - /administracion/colecciones/historial: el registro de moderación.
 // - /administracion/colecciones/palabras: la lista de palabras no permitidas.
 //
@@ -93,11 +94,7 @@ export function CollectionsScreen({ source }: ModerationViewProps) {
           onChanged={onChanged}
         />
       ) : (
-        <Page
-          title="Colecciones públicas"
-          width="full"
-          before={<AdminSections />}
-        >
+        <Page title="Coleccionistas" width="full" before={<AdminSections />}>
           <ModerationCollections
             state={state}
             onStateChange={onStateChange}

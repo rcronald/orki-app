@@ -8,6 +8,7 @@ import { BlockedWords } from './BlockedWords.tsx'
 import {
   ModerationError,
   type ModerationCollection,
+  type ModerationCollector,
   type ModerationLogEntry,
   type ModerationPlant,
   type ModerationSource,
@@ -15,7 +16,8 @@ import {
 import { CollectionsScreen } from './ModerationPage.tsx'
 
 // Pantallas de la moderación (#378) con una fuente simulada, sin red: el
-// listado, el detalle con sus acciones (motivo obligatorio, confirmación,
+// listado de coleccionistas (todos desde #386: sin nombre público, sin
+// perfil, la columna «Perfil público»), el detalle con sus acciones (motivo obligatorio, confirmación,
 // resultado, «ya estaba así» y errores en el diálogo sin perder lo escrito),
 // el historial con «Cargar más» y la lista de palabras. Con axe.
 
@@ -36,6 +38,28 @@ const COLLECTION: ModerationCollection = {
   renameRequestedAt: null,
   nameNotAllowed: false,
   slugNotAllowed: true,
+}
+
+const COLLECTOR: ModerationCollector = { hasProfile: true, ...COLLECTION }
+
+/** Con perfil, sin nombre público ni dirección: nunca activó su colección. */
+const PRIVATE_COLLECTOR: ModerationCollector = {
+  ...COLLECTOR,
+  userId: 'user_bea',
+  name: null,
+  slug: null,
+  since: null,
+  status: 'private',
+  activePlantCount: 4,
+  slugNotAllowed: false,
+}
+
+/** Con plantas, sin fila en profiles. */
+const WITHOUT_PROFILE: ModerationCollector = {
+  hasProfile: false,
+  userId: 'user_sin_perfil',
+  activePlantCount: 2,
+  hiddenPlantCount: 1,
 }
 
 const PLANT: ModerationPlant = {
@@ -78,11 +102,11 @@ const images: PlantImageSource = {
 
 function fakeSource(overrides: Partial<ModerationSource> = {}) {
   return {
-    listCollections: vi.fn<ModerationSource['listCollections']>(() =>
-      Promise.resolve({ rows: [COLLECTION], total: 1, page: 1 }),
+    listCollectors: vi.fn<ModerationSource['listCollectors']>(() =>
+      Promise.resolve({ rows: [COLLECTOR], total: 1, page: 1 }),
     ),
     collection: vi.fn<ModerationSource['collection']>(() =>
-      Promise.resolve(COLLECTION),
+      Promise.resolve(COLLECTOR),
     ),
     listPlants: vi.fn<ModerationSource['listPlants']>(() =>
       Promise.resolve({ rows: [PLANT], total: 1, page: 1 }),
@@ -141,18 +165,22 @@ beforeEach(() => {
 })
 
 describe('listado', () => {
-  it('muestra las colecciones con su estado y enlaza al detalle', async () => {
+  it('muestra a los coleccionistas con su estado y enlaza al detalle', async () => {
     const source = fakeSource()
     renderScreen(source, '/administracion/colecciones?estado=public')
     expect(
-      await screen.findByText('1 colección. Página 1 de 1.'),
+      await screen.findByRole('heading', { name: 'Coleccionistas', level: 1 }),
     ).toBeInTheDocument()
-    expect(source.listCollections).toHaveBeenCalledWith(
+    expect(
+      await screen.findByText('1 coleccionista. Página 1 de 1.'),
+    ).toBeInTheDocument()
+    expect(source.listCollectors).toHaveBeenCalledWith(
       expect.objectContaining({ query: '', status: 'public', page: 1 }),
     )
-    const table = screen.getByRole('table', {
-      name: 'Colecciones para moderar',
-    })
+    expect(
+      screen.getByRole('link', { name: 'Coleccionistas', current: 'page' }),
+    ).toHaveAttribute('href', '/administracion/colecciones')
+    const table = screen.getByRole('table', { name: 'Coleccionistas' })
     expect(within(table).getByRole('link', { name: 'Ana' })).toHaveAttribute(
       'href',
       `/administracion/colecciones?estado=public&coleccion=${USER}`,
@@ -168,16 +196,78 @@ describe('listado', () => {
     await expectNoAxeViolations()
   })
 
+  it('todos: sin nombre público con su id, sin perfil con su marca y la columna «Perfil público»', async () => {
+    const source = fakeSource({
+      listCollectors: vi.fn(() =>
+        Promise.resolve({
+          rows: [COLLECTOR, PRIVATE_COLLECTOR, WITHOUT_PROFILE],
+          total: 43,
+          page: 1,
+        }),
+      ),
+    })
+    renderScreen(source, '/administracion/colecciones')
+    expect(
+      await screen.findByText('43 coleccionistas. Página 1 de 3.'),
+    ).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Coleccionistas' })
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      'Coleccionista',
+      'Perfil público',
+      'Estado',
+      'Plantas',
+      'Pública desde',
+    ])
+    const [, ana, bea, sinPerfil] = within(table).getAllByRole('row')
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+
+    // Pública: «Sí» en palabra, no solo con color.
+    expect(cells(ana)).toEqual(['Sí', 'Pública', '1', expect.any(String)])
+
+    // Sin nombre público: su id de Clerk, que abre el detalle.
+    expect(within(bea).getByRole('link', { name: 'user_bea' })).toHaveAttribute(
+      'href',
+      '/administracion/colecciones?coleccion=user_bea',
+    )
+    expect(bea).toHaveTextContent('Sin nombre público')
+    expect(cells(bea)).toEqual(['No', 'Privada', '4', '—'])
+
+    // Sin perfil: su id sin enlace, la marca en lugar del estado.
+    expect(within(sinPerfil).getByRole('rowheader')).toHaveTextContent(
+      'user_sin_perfil',
+    )
+    expect(within(sinPerfil).queryByRole('link')).not.toBeInTheDocument()
+    expect(cells(sinPerfil)).toEqual(['No', 'Sin perfil', '21 oculta', '—'])
+
+    expect(
+      screen.getByRole('navigation', { name: 'Páginas de coleccionistas' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveDisplayValue(
+      'Todos',
+    )
+    await expectNoAxeViolations()
+  })
+
   it('sin resultados con filtro, lo dice', async () => {
     const source = fakeSource({
-      listCollections: vi.fn(() =>
+      listCollectors: vi.fn(() =>
         Promise.resolve({ rows: [], total: 0, page: 1 }),
       ),
     })
     renderScreen(source, '/administracion/colecciones?q=zzz')
     expect(
-      await screen.findByText('Ninguna colección coincide con la búsqueda.'),
+      await screen.findByText('Ningún coleccionista coincide con la búsqueda.'),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('searchbox', { name: 'Buscar coleccionistas' }),
+    ).toHaveValue('zzz')
   })
 })
 
@@ -309,7 +399,7 @@ describe('detalle y acciones', () => {
     const source = fakeSource({
       collection: vi.fn(() =>
         Promise.resolve({
-          ...COLLECTION,
+          ...COLLECTOR,
           status: 'retired' as const,
           since: null,
           blockedAt: '2026-12-04T10:00:00Z',
@@ -361,6 +451,32 @@ describe('detalle y acciones', () => {
     expect(
       screen.queryByRole('button', { name: /Cargar más/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('un id sin perfil: lo dice, con sus plantas y sin acciones', async () => {
+    const source = fakeSource({
+      collection: vi.fn(() => Promise.resolve(WITHOUT_PROFILE)),
+    })
+    renderScreen(
+      source,
+      '/administracion/colecciones?q=user&coleccion=user_sin_perfil',
+    )
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Coleccionista sin perfil',
+        level: 1,
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/no tiene perfil/)).toBeInTheDocument()
+    expect(screen.getByText('2 activas, 1 oculta')).toBeInTheDocument()
+    expect(screen.getByText('user_sin_perfil')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(source.listPlants).not.toHaveBeenCalled()
+    expect(source.listLog).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('link', { name: 'Volver a los coleccionistas' }),
+    ).toHaveAttribute('href', '/administracion/colecciones?q=user')
+    await expectNoAxeViolations()
   })
 
   it('una colección que ya no existe', async () => {

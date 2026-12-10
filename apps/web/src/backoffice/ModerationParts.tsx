@@ -34,6 +34,16 @@ export function ModerationStatusBadge({
   )
 }
 
+/**
+ * Marca de quien tiene plantas pero no perfil (#384): no tiene estado de
+ * moderación. Con borde, para que no se confunda con «Privada».
+ */
+export function WithoutProfileBadge() {
+  return (
+    <span className="orki-badge orki-badge--unidentifiable">Sin perfil</span>
+  )
+}
+
 /** Grupo de opciones (botones de opción) con su leyenda, para los diálogos. */
 export function RadioChoice<T extends string>({
   name,

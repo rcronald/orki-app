@@ -14,7 +14,9 @@ import {
 // Moderación de las colecciones públicas en el backoffice (#378, parte de
 // #376). Llama a las funciones de administrador de la migración
 // 20261204100000_moderacion_de_colecciones_publicas.sql (ver
-// supabase/README.md, «Moderación de las colecciones públicas»).
+// supabase/README.md, «Moderación de las colecciones públicas») y, para el
+// listado de todos los coleccionistas (#386, parte de #384), a
+// list_moderation_collectors() de 20261210100000_listado_de_coleccionistas.sql.
 //
 // - Lecturas: fallan con CatalogAdminError, como las del catálogo (sin
 //   conexión, sesión, permiso o fallo), y aceptan un AbortSignal.
@@ -25,6 +27,7 @@ import {
 
 type Functions = Database['public']['Functions']
 type CollectionRow = Functions['list_moderation_collections']['Returns'][number]
+type CollectorRow = Functions['list_moderation_collectors']['Returns'][number]
 type PlantRow = Functions['list_moderation_plants']['Returns'][number]
 type LogRow = Functions['list_moderation_log']['Returns'][number]
 
@@ -83,6 +86,22 @@ export interface ModerationCollection {
   slugNotAllowed: boolean
 }
 
+/**
+ * Quien tiene plantas pero no fila en profiles (#384): sin nombre, dirección
+ * ni estado, y sin acciones de moderación (retirar, liberar y pedir un cambio
+ * escriben en profiles).
+ */
+export interface CollectorWithoutProfile {
+  userId: string
+  activePlantCount: number
+  hiddenPlantCount: number
+}
+
+/** Una fila del listado de coleccionistas: con perfil o sin él. */
+export type ModerationCollector =
+  | ({ hasProfile: true } & ModerationCollection)
+  | ({ hasProfile: false } & CollectorWithoutProfile)
+
 export interface ModerationPlant {
   id: string
   code: string | null
@@ -129,17 +148,21 @@ export interface BlockedWord {
 }
 
 export interface ModerationSource {
-  listCollections(options: {
+  /** Todos los coleccionistas, por id de Clerk (#384). */
+  listCollectors(options: {
     query: string
     status: ModerationStatus | null
     page: number
     signal?: AbortSignal
-  }): Promise<NumberedPage<ModerationCollection>>
-  /** Una colección por su dueño; null si ya no tiene perfil. */
+  }): Promise<NumberedPage<ModerationCollector>>
+  /**
+   * Un coleccionista por su id: su colección si tiene perfil, la fila sin
+   * perfil si solo tiene plantas, o null si no hay nada (eliminó la cuenta).
+   */
   collection(
     userId: string,
     signal?: AbortSignal,
-  ): Promise<ModerationCollection | null>
+  ): Promise<ModerationCollector | null>
   listPlants(
     userId: string,
     page: number,
@@ -252,6 +275,18 @@ function toCollection(row: CollectionRow): ModerationCollection {
   }
 }
 
+function toCollector(row: CollectorRow): ModerationCollector {
+  if (row.has_profile === false) {
+    return {
+      hasProfile: false,
+      userId: row.user_id,
+      activePlantCount: Number(row.active_plant_count),
+      hiddenPlantCount: Number(row.hidden_plant_count),
+    }
+  }
+  return { hasProfile: true, ...toCollection(row) }
+}
+
 function toPlant(row: PlantRow): ModerationPlant {
   return {
     id: row.id,
@@ -311,6 +346,7 @@ interface Response<T> {
 
 type ReadName =
   | 'list_moderation_collections'
+  | 'list_moderation_collectors'
   | 'list_moderation_plants'
   | 'list_moderation_log'
   | 'list_blocked_words'
@@ -364,15 +400,15 @@ async function write<N extends WriteName>(
 let images: PlantImageSource | undefined
 
 export const supabaseModerationSource: ModerationSource = {
-  async listCollections({ query, status, page, signal }) {
-    const args: Functions['list_moderation_collections']['Args'] = {
+  async listCollectors({ query, status, page, signal }) {
+    const args: Functions['list_moderation_collectors']['Args'] = {
       page_size: COLLECTIONS_PAGE_SIZE,
       page_number: page,
     }
     if (query.trim() !== '') args.search_text = query.trim()
     if (status) args.status_filter = status
-    const rows = await read('list_moderation_collections', args, signal)
-    return numbered(rows, toCollection, page)
+    const rows = await read('list_moderation_collectors', args, signal)
+    return numbered(rows, toCollector, page)
   },
 
   async collection(userId, signal) {
@@ -382,7 +418,17 @@ export const supabaseModerationSource: ModerationSource = {
       signal,
     )
     const row = rows[0]
-    return row ? toCollection(row) : null
+    if (row) return { hasProfile: true, ...toCollection(row) }
+    // Sin perfil: list_moderation_collections() no lo trae. La búsqueda del
+    // listado completo encuentra el id exacto (y quizá algún nombre o
+    // dirección que lo contenga: se queda solo con la fila de ese id).
+    const found = await read(
+      'list_moderation_collectors',
+      { search_text: userId, page_size: 100 },
+      signal,
+    )
+    const collector = found.find((candidate) => candidate.user_id === userId)
+    return collector ? toCollector(collector) : null
   },
 
   async listPlants(userId, page, signal) {

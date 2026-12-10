@@ -10,6 +10,7 @@ import {
   collectionLabel,
   PLANTS_PAGE_SIZE,
   RENAME_FIELD_TEXT,
+  type CollectorWithoutProfile,
   type ModerationCollection,
   type ModerationPlant,
   type ModerationSource,
@@ -17,7 +18,11 @@ import {
 } from './moderation.ts'
 import { ModerationDialog } from './ModerationDialog.tsx'
 import { ModerationLog } from './ModerationLog.tsx'
-import { ModerationStatusBadge, RadioChoice } from './ModerationParts.tsx'
+import {
+  ModerationStatusBadge,
+  RadioChoice,
+  WithoutProfileBadge,
+} from './ModerationParts.tsx'
 import { LoadError, Notice, Pagination, ResultNotice } from './parts.tsx'
 import { formatCount, formatDateTime } from './texts.ts'
 import { useRemoteData } from './useRemoteData.ts'
@@ -28,6 +33,10 @@ import { useRemoteData } from './useRemoteData.ts'
 // volver a mostrarlas, y su historial. Cada acción pide un motivo y se
 // confirma en un diálogo (ModerationDialog); el resultado se ve bajo el
 // título o junto a la planta y se anuncia una vez (onChanged).
+//
+// Un id sin perfil (#386: tiene plantas, pero no fila en profiles) no tiene
+// detalle de moderación: el listado no lo enlaza y, si se abre a mano, se
+// dice que no tiene perfil, con sus plantas contadas y sin acciones.
 
 const TERM = 'text-sm font-semibold text-neutral-700'
 const VALUE = 'text-md text-neutral-900 [overflow-wrap:anywhere]'
@@ -79,16 +88,18 @@ export function ModerationDetail({
   const title =
     data === null
       ? 'Colección'
-      : data.name === null
-        ? 'Colección sin nombre'
-        : `Colección «${data.name}»`
+      : !data.hasProfile
+        ? 'Coleccionista sin perfil'
+        : data.name === null
+          ? 'Colección sin nombre'
+          : `Colección «${data.name}»`
 
   const before = (
     <>
       <AdminSections />
       <Link to={backHref} className="orki-link orki-pagehead__back">
         <Icon name="arrow-left" />
-        Volver a las colecciones
+        Volver a los coleccionistas
       </Link>
     </>
   )
@@ -115,6 +126,8 @@ export function ModerationDetail({
         moderación se conserva en «Historial de moderación».
       </Notice>
     )
+  } else if (!data.hasProfile) {
+    body = <WithoutProfile collector={data} />
   } else {
     body = (
       <CollectionModeration
@@ -132,6 +145,33 @@ export function ModerationDetail({
     <Page title={title} width="full" before={before}>
       {body}
     </Page>
+  )
+}
+
+function WithoutProfile({ collector }: { collector: CollectorWithoutProfile }) {
+  return (
+    <div className="flex flex-col gap-space-4">
+      <Notice icon="sprout">
+        Este coleccionista tiene plantas, pero no tiene perfil: la app lo crea
+        al entrar y lo vuelve a intentar si falla. Sin perfil no tiene colección
+        pública ni estado, así que no hay acciones de moderación.
+      </Notice>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-space-3 gap-y-space-2">
+        <dt className={TERM}>Estado</dt>
+        <dd className={VALUE}>
+          <WithoutProfileBadge />
+        </dd>
+        <dt className={TERM}>Plantas</dt>
+        <dd className={VALUE}>
+          {formatCount(collector.activePlantCount)}{' '}
+          {collector.activePlantCount === 1 ? 'activa' : 'activas'},{' '}
+          {formatCount(collector.hiddenPlantCount)}{' '}
+          {collector.hiddenPlantCount === 1 ? 'oculta' : 'ocultas'}
+        </dd>
+        <dt className={TERM}>Id de Clerk</dt>
+        <dd className={VALUE}>{collector.userId}</dd>
+      </dl>
+    </div>
   )
 }
 
